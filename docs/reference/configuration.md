@@ -101,7 +101,9 @@ ATTACK_AGENT_MAX_TURNS=12 bash run.sh serve    # one-off override
 |---|---|---|
 | `ATTACK_AGENT_OUTPUT_DIR` | `outputs` | checkpoints and hand-off files |
 | `ATTACK_AGENT_LOG_DIR` | `outputs/logs` | terminal client logs |
+| `ATTACK_AGENT_DATABASE` | `sqlite` | `sqlite` uses `DATABASE_URL`; `neon` uses `NEON_URL` ([Neon](../developer-manual/storage.md#using-neon)) |
 | `ATTACK_AGENT_DATABASE_URL` | `sqlite:///outputs/attack_agent.db` | SQLAlchemy URL |
+| `ATTACK_AGENT_NEON_URL` | empty | Neon connection string; holds a password |
 
 ## Server
 

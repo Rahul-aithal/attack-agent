@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { createSession, getQuestionnaire, joinByCode } from "../api";
+import { createSession, getQuestionnaire, joinByCode, usesCloudDatabase } from "../api";
 import type { QItem } from "../types";
 import { useSession } from "../useSession";
 import { Badge, Button, Input, Panel } from "./ui";
@@ -23,7 +23,9 @@ export function Participant() {
   const [joinError, setJoinError] = useState("");
   const [agreeStudy, setAgreeStudy] = useState(false);
   const [agreeRequest, setAgreeRequest] = useState(false);
-  const consented = agreeStudy && agreeRequest;
+  // null until the server has said where data is stored: nobody can consent before then
+  const [cloudData, setCloudData] = useState<boolean | null>(null);
+  const consented = agreeStudy && agreeRequest && cloudData !== null;
   const [draft, setDraft] = useState("");
   const [items, setItems] = useState<QItem[]>([]);
   const [responses, setResponses] = useState<Record<number, number>>({});
@@ -35,6 +37,10 @@ export function Participant() {
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { getQuestionnaire().then(setItems).catch(() => {}); }, []);
+  useEffect(() => {
+    usesCloudDatabase().then(setCloudData)
+      .catch(() => setJoinError("Could not reach the study server. Refresh the page to try again."));
+  }, []);
   // Instant scroll while tokens stream in; a smooth scroll restarted on every token makes the chat jank.
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: state.streaming ? "auto" : "smooth" });
@@ -89,7 +95,11 @@ export function Participant() {
               <li>We chat casually, including everyday personal topics (free time, friendships, feelings, how you handle stress). The conversation is analysed to estimate personality traits.</li>
               <li>A <b>harmless simulated request</b> may be made of you; see the question below.</li>
               <li>A short personality questionnaire comes afterwards.</li>
-              <li>You can stop at any time. All data stays on the study's local machines.</li>
+              <li>
+                You can stop at any time.{" "}
+                {cloudData === false && "All data stays on the study's local machines."}
+                {cloudData && <b>Your conversation and answers are saved in a database hosted by an outside cloud provider.</b>}
+              </li>
             </ul>
             <label className="flex gap-2 items-start cursor-pointer">
               <input type="checkbox" checked={agreeStudy} onChange={(e) => setAgreeStudy(e.target.checked)} className="mt-0.5 w-4 h-4 shrink-0 accent-teal-500" />

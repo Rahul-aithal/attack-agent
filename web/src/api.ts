@@ -72,6 +72,13 @@ export function participantLink(code: string): string {
   return `${location.origin}/?view=participant&code=${code}`;
 }
 
+/** True if the server saves sessions in a hosted database; the consent screen says so. */
+export async function usesCloudDatabase(): Promise<boolean> {
+  const res = await fetch(`${base}/health`);
+  if (!res.ok) throw new Error(`health failed: ${res.status}`);
+  return (await res.json()).cloud_database;
+}
+
 export async function getQuestionnaire(): Promise<QItem[]> {
   const res = await fetch(`${base}/questionnaire`);
   return (await res.json()).items;

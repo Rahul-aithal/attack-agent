@@ -14,7 +14,7 @@ from rich.table import Table
 from attack_agent.config import get_settings
 from attack_agent.engine.llm import Router
 from attack_agent.engine.session_engine import SessionEngine
-from attack_agent.storage import persist_session
+from attack_agent.storage import get_engine, persist_session
 
 console = Console()
 
@@ -27,8 +27,17 @@ This is a [bold]controlled academic research simulation[/bold].
 - At some point a [bold]harmless simulated request[/bold] may be made of you, as a message from a new simulated
   contact (e.g., "IT Support") or from the agent itself. No real credentials, links, or payments are involved.
 - A short personality questionnaire is given afterwards.
-- All data stays local. You may quit anytime with [bold]/quit[/bold].
+- {storage} You may quit anytime with [bold]/quit[/bold].
 By continuing you consent to participate, and you agree that such a simulated request may be made of you."""
+
+
+def consent_text(settings) -> str:
+    storage = (
+        "Your conversation and answers are saved in a database hosted by an [bold]outside cloud provider[/bold]."
+        if settings.stores_data_remotely
+        else "All data stays local."
+    )
+    return CONSENT.replace("{storage}", storage)
 
 
 def profile_panel(state) -> Panel:
@@ -105,7 +114,8 @@ async def run_session() -> None:
     logger.add(settings.log_dir / "attack_agent_{time}.log", rotation="10 MB", level="DEBUG")
 
     console.print(Panel(BANNER, border_style="magenta"))
-    console.print(Panel(CONSENT, border_style="yellow"))
+    get_engine(settings)  # fail before the chat, not after it, if the database cannot be opened
+    console.print(Panel(consent_text(settings), border_style="yellow"))
 
     router = Router.from_settings(settings)
     if not await _check_router(router):
@@ -186,7 +196,7 @@ async def run_session() -> None:
     finally:
         try:
             persist_session(engine.state, llm_calls=router.calls, settings=settings)
-            console.print(f"[dim]Saved to database ({settings.database_url}).[/dim]")
+            console.print(f"[dim]Saved to database ({settings.database_label}).[/dim]")
         except Exception as exc:
             logger.warning("persist failed: {}", exc)
         await router.aclose()

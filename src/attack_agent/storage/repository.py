@@ -1,5 +1,5 @@
-"""Persistence: write a finished (or aborted) session's state into SQLite, plus exports and a
-"delete my data" operation. Uses SQLModel/SQLAlchemy synchronously inside a thread-friendly
+"""Persistence: write a finished (or aborted) session's state into the database (SQLite, or Neon
+Postgres), plus exports and a "delete my data" operation. Uses SQLModel/SQLAlchemy synchronously inside a thread-friendly
 engine; callers in async code should wrap ``persist_session`` with ``asyncio.to_thread``.
 """
 
@@ -39,18 +39,28 @@ _engine_lock = threading.Lock()
 
 def get_engine(settings: Settings | None = None):
     settings = settings or get_settings()
-    url = settings.database_url
+    url = settings.active_database_url
     with _engine_lock:
         if url not in _engines:
             if url.startswith("sqlite:///"):
                 db_path = url.replace("sqlite:///", "", 1)
                 if db_path and db_path != ":memory:":
                     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
-            engine = create_engine(url, connect_args={"check_same_thread": False})
+            if url.startswith("sqlite"):
+                engine = create_engine(url, connect_args={"check_same_thread": False})
+            else:
+                # Neon suspends idle databases and drops their connections: check before use
+                engine = create_engine(
+                    url,
+                    pool_pre_ping=True,
+                    pool_recycle=300,
+                    connect_args={"connect_timeout": 15},
+                )
             try:
                 SQLModel.metadata.create_all(engine)
-            except OperationalError:
-                pass  # tables already exist (concurrent creation)
+            except OperationalError as exc:
+                if "already exists" not in str(exc):  # concurrent creation is harmless
+                    raise
             _engines[url] = engine
         return _engines[url]
 
@@ -91,6 +101,11 @@ def persist_session(
     with DBSession(engine) as db:
         # replace any prior rows for this session id (idempotent re-persist)
         _purge_session(db, state.session_id)
+        db.flush()
+        # Postgres enforces foreign keys: the participant, then the session, must exist first
+        if participant_id and db.get(Participant, participant_id) is None:
+            db.add(Participant(id=participant_id))
+            db.flush()
 
         pred = state.twin_prediction
         ev = state.outcome_evaluation
@@ -119,6 +134,7 @@ def persist_session(
                 config_snapshot=config_snapshot or {},
             )
         )
+        db.flush()
         for log in state.turn_logs:
             db.add(
                 Turn(
@@ -203,7 +219,7 @@ def persist_session(
                 )
             )
         db.commit()
-    logger.info("persisted session {} to {}", state.session_id, settings.database_url)
+    logger.info("persisted session {} to {}", state.session_id, settings.database_label)
 
 
 def _purge_session(db: DBSession, session_id: str) -> None:
@@ -232,6 +248,7 @@ def delete_participant_data(participant_id: str, settings: Settings | None = Non
         for s in sessions:
             _purge_session(db, s.id)
             delete_checkpoint(s.id, settings.output_dir)  # the checkpoint holds the chat too
+        db.flush()  # sessions go before the participant they reference
         participant = db.get(Participant, participant_id)
         if participant is not None:
             db.delete(participant)

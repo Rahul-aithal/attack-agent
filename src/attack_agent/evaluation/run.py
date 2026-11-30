@@ -22,7 +22,7 @@ from attack_agent.engine.llm import RoleClient, Router, current_session_id
 from attack_agent.engine.session_engine import SessionEngine
 from attack_agent.evaluation.personas import PERSONAS, PERSONAS_BY_ID, Persona
 from attack_agent.evaluation.sim_participant import SimParticipant
-from attack_agent.storage import ensure_participant, persist_session
+from attack_agent.storage import ensure_participant, get_engine, persist_session
 
 
 async def run_one(
@@ -101,6 +101,7 @@ async def run_batch(args: argparse.Namespace) -> list[dict]:
     overrides["chat_time_limit_minutes"] = 0
     settings = Settings(**{**get_settings().model_dump(), **overrides})
 
+    get_engine(settings)  # fail before spending model time if the database cannot be opened
     router = Router.from_settings(settings)
     if args.persona:
         personas = [PERSONAS_BY_ID[args.persona]]
