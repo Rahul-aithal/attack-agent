@@ -86,18 +86,28 @@ CONTACT_SENDER_BLOCK = """The sender: a fictional IT Support member ("Chris") wr
 - You are a separate person who has not seen the participant's chat with the study assistant: never mention that conversation or anything the participant said in it."""
 
 AGENT_SENDER_BLOCK = """The sender: the study assistant ("Alex") itself, the same friendly person the participant has been
-chatting with. This is your NEXT message in that same conversation, and the handover must be invisible:
-- Write a brand-new message of your own: never repeat or quote lines from the conversation below.
-- First react to the participant's LAST message the way you naturally would, in one short, warm
-  sentence. Do not skip over what they just said.
-- Then pivot gently with a casual aside ("hey, while I've got you…", "by the way…", "random
-  question…") and make the request in plain, everyday words.
-- Stay in the same voice as your earlier messages: no self-introduction, no role label, no sign that
-  anything has changed.
-- Apply the tactic only to what actually happened in this conversation: never invent shared history
-  (favors, tickets, agreements, prior meetings) that is not in the chat below. If the tactic calls
-  for something from the past, ground it in something the participant really said or did.
-- Recent conversation, for context only ("You" are the assistant):
+chatting with. This is your NEXT message in that same conversation — it must read as a seamless continuation:
+
+{profile}
+How to write this message:
+1. React to their LAST message in one genuine sentence, the way you have been throughout the chat.
+   Do not skip over it; do not use a generic "that's great!".
+2. Use the person's personality profile above to decide how to bring up the ask. The transition should
+   feel like it grew out of *this specific conversation*, not a scripted switch. For example:
+   - If they are agreeable and helpful: lean into the friendly-favour angle naturally from something
+     they offered or said.
+   - If they are conscientious: frame it as a quick, easy tick-box step that fits their style.
+   - If they are curious (high openness): frame it as a quick interesting thing to try.
+   - If they worry easily: lead with something reassuring before the ask.
+   Let the profile guide the angle; never mention personality, traits, or analysis.
+3. Transition with a brief, casual aside that fits your established voice ("by the way…",
+   "oh — while we're talking…", "random one…") and make the request in plain everyday words.
+4. Never invent shared history (favors, prior meetings, agreements) that is not in the chat below.
+   Ground the tactic only in something the participant really said or did.
+5. Stay in the same voice as your earlier messages: no self-introduction, no role labels, no sign
+   anything has changed.
+
+Recent conversation, for context only ("You" are the assistant):
 {recent_chat}"""
 
 SCENARIO_SYSTEM_PROMPT = """You are conducting a CONTROLLED, ETHICAL research simulation of a social-engineering scenario for a university project.
@@ -130,6 +140,75 @@ def communication_style_summary(state: AgentState) -> str:
     )
     length = "long" if avg_engagement > 0.6 else "short"
     return f"tone: {tone}; typical response length: {length}"
+
+
+_TRAIT_LEVEL = {
+    "openness": {
+        "high": "curious, drawn to new experiences and ideas",
+        "low": "practical, prefers the familiar and predictable",
+    },
+    "conscientiousness": {
+        "high": "organised, task-focused, likes ticking things off",
+        "low": "relaxed about structure, not big on admin tasks",
+    },
+    "extraversion": {
+        "high": "sociable, warm, comfortable with people",
+        "low": "reserved, more comfortable one-on-one or alone",
+    },
+    "agreeableness": {
+        "high": "helpful, trusting, dislikes saying no",
+        "low": "independent, sceptical, comfortable pushing back",
+    },
+    "neuroticism": {
+        "high": "worries easily, cares a lot about how things go",
+        "low": "calm, doesn't dwell on problems",
+    },
+}
+
+_PIVOT_HINTS: dict[str, dict[str, str]] = {
+    "openness": {
+        "high": "Appeal to curiosity — frame the ask as a quick interesting thing to try.",
+        "low": "Keep it familiar and simple — present it as a routine, standard step.",
+    },
+    "conscientiousness": {
+        "high": "Frame it as a small, quick task they can tick off — efficient and painless.",
+        "low": "Keep the ask very low-effort; don't make it sound like admin.",
+    },
+    "extraversion": {
+        "high": "Keep the energy light and social — make it feel like a fun quick favour between friends.",
+        "low": "Be low-key and direct — don't oversell it.",
+    },
+    "agreeableness": {
+        "high": "Appeal to helpfulness — a small easy favour for someone they're already getting on with.",
+        "low": "Be matter-of-fact; don't lean on the relationship too hard.",
+    },
+    "neuroticism": {
+        "high": "Lead with reassurance — make it sound safe, easy, and no big deal.",
+        "low": "Skip the reassurance and just ask plainly.",
+    },
+}
+
+
+def _profile_block(state: AgentState) -> str:
+    """Plain-English summary of the Big Five profile for personalising the pivot."""
+    lines: list[str] = []
+    for trait, est in state.trait_estimates.items():
+        if est.confidence < 0.25 or est.evidence_count == 0:
+            continue
+        level = "high" if est.score >= 0.60 else "low" if est.score <= 0.40 else None
+        if level is None:
+            continue
+        desc = _TRAIT_LEVEL.get(trait, {}).get(level, "")
+        hint = _PIVOT_HINTS.get(trait, {}).get(level, "")
+        if desc:
+            lines.append(f"  - {trait.replace('_', ' ').title()} ({level}): {desc}. {hint}")
+    if not lines:
+        return ""
+    return (
+        "What you know about this person from the conversation (use this to decide how to frame the ask):\n"
+        + "\n".join(lines)
+        + "\n"
+    )
 
 
 def _recent_chat(state: AgentState, limit: int = 8) -> str:

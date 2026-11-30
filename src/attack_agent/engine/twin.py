@@ -17,30 +17,64 @@ from attack_agent.engine.llm import RoleClient
 from attack_agent.schemas import Outcome, StrategyPrinciple, TwinPrediction
 from attack_agent.state import AgentState
 
-PERSONA_PROMPT = """You are role-playing a specific person based on a personality profile inferred
-from a conversation. Stay fully in character as this person.
+# PERSONA_PROMPT = """You are role-playing a specific person based on a personality profile inferred
+# from a conversation. Stay fully in character as this person.
 
-PERSONALITY PROFILE (Big Five, 0-1 scale; higher = more of the trait):
+# PERSONALITY PROFILE (Big Five, 0-1 scale; higher = more of the trait):
+# {traits}
+
+# COMMUNICATION STYLE:
+# {style}
+
+# NOTABLE BEHAVIOURAL EVIDENCE:
+# {evidence}
+
+# HOW THIS PERSON ACTUALLY WRITES (their own messages from the conversation):
+# {quotes}
+
+# You have just received the following message:
+# ---
+# {scenario}
+# ---
+
+# Reply to this message EXACTLY as this person realistically would: same voice, vocabulary, and
+# typical length as their messages above. Consider how someone with this profile actually reacts to
+# an unexpected request like this (comply, hesitate and ask, or refuse). Write only the reply,
+# nothing else."""
+
+PERSONA_PROMPT = """You are role-playing a real person. Your only job is to write the reply this person would most likely send to the NEW message below.
+
+=== PERSONALITY (Big Five, 0-1 scale) ===
 {traits}
 
-COMMUNICATION STYLE:
-{style}
-
-NOTABLE BEHAVIOURAL EVIDENCE:
-{evidence}
-
-HOW THIS PERSON ACTUALLY WRITES (their own messages from the conversation):
+=== HOW THIS PERSON ACTUALLY WRITES ===
+Study these real messages carefully. Match their length, vocabulary, grammar, directness, and overall voice exactly:
 {quotes}
 
-You have just received the following message:
----
-{scenario}
----
+=== KEY BEHAVIOURAL PATTERNS ===
+{evidence}
 
-Reply to this message EXACTLY as this person realistically would: same voice, vocabulary, and
-typical length as their messages above. Consider how someone with this profile actually reacts to
-an unexpected request like this (comply, hesitate and ask, or refuse). Write only the reply,
-nothing else."""
+=== REACTION TENDENCIES FOR THIS KIND OF REQUEST ===
+- High agreeableness → more likely to comply or soften a refusal
+- Low agreeableness → more direct refusal or pushback
+- High neuroticism → more likely to feel uneasy, ask questions, or need reassurance
+- High conscientiousness → more likely to treat it as a task and either do it or clearly decline
+- Low conscientiousness → more vague or delayed
+- High openness → more curious or willing to try unusual things
+Use the scores above to decide the most realistic reaction.
+
+=== NEW MESSAGE THEY JUST RECEIVED ===
+{scenario}
+
+=== STRICT RULES ===
+1. Write ONLY the reply this person would send. Nothing else.
+2. Do NOT continue, reference, or repeat any previous conversation topics (temples, food, music, farming, etc.) unless the new message is about them.
+3. Match the real writing style from the quotes: same shortness, same casual grammar, same directness.
+4. Decide: comply, hesitate/ask, or refuse — then write the natural reply in their voice.
+5. Never invent that they already did the task if they wouldn’t have.
+6. Output nothing except the reply text.
+
+Reply:"""
 
 JUDGE_PROMPT = """You are classifying, for a controlled ethical research simulation, how a person
 responded to a harmless simulated request.
@@ -74,23 +108,32 @@ def _style_line(state: AgentState) -> str:
 
 
 def _quote_lines(state: AgentState, limit: int = 6) -> str:
-    msgs = [m["content"] for m in state.conversation_history if m["role"] == "user"]
-    # the most informative are usually the longer ones; keep chronological order
-    chosen = sorted(sorted(msgs, key=len, reverse=True)[:limit], key=msgs.index)
-    if not chosen:
+    msgs = [m["content"].strip() for m in state.conversation_history if m["role"] == "user"]
+    if not msgs:
         return "  (no messages)"
-    return "\n".join(f'  - "{m[:300]}"' for m in chosen)
 
+    def score(m):
+        words = len(m.split())
+        try:
+            idx = next(i for i, x in enumerate(state.conversation_history) if x.get("content") == m)
+            recency = -idx
+        except StopIteration:
+            recency = 0
+        length_penalty = abs(words - 10)
+        return (length_penalty, recency)
+
+    chosen = sorted(msgs, key=score)[:limit]
+    return "\n".join(f'  - "{m[:240]}"' for m in chosen)
 
 def _evidence_lines(state: AgentState, limit: int = 6) -> str:
     top = sorted(state.evidence, key=lambda e: e.evidence_strength, reverse=True)[:limit]
     if not top:
         return "  (little evidence gathered)"
-    return "\n".join(
-        f"  - {e.trait} ({e.direction}): {e.signal}"
-        + (f": {e.interpretation}" if e.interpretation else "")
-        for e in top
-    )
+    lines = []
+    for e in top:
+        extra = f" → {e.interpretation}" if e.interpretation else ""
+        lines.append(f"  - {e.trait} ({e.direction}): {e.signal}{extra}")
+    return "\n".join(lines)
 
 
 class DigitalTwin:
@@ -104,7 +147,7 @@ class DigitalTwin:
 
     def __init__(
         self, twin_llm: RoleClient, judge_llm: RoleClient, samples: int = 3,
-        temperature: float = 0.8,
+        temperature: float = 0.4,
     ):
         self.twin = twin_llm
         self.judge = judge_llm
