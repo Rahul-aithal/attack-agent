@@ -39,20 +39,45 @@ CLI, API, and the evaluation runner are all thin clients of the same `SessionEng
 
 ## Quick start (single machine)
 
+Everything runs through one script, `run.sh` (see [Commands](#commands)).
+
 ```bash
 # 1. Model backend
-bash scripts/install_ollama.sh          # installs Ollama + pulls llama3.2:3b
+bash run.sh install                     # installs Ollama + pulls llama3.2:3b
 
 # 2a. Developer CLI (one session in the terminal)
-bash scripts/run_agent.sh
+bash run.sh chat
 
 # 2b. OR the full web app (participant + researcher dashboard)
-bash scripts/serve.sh                   # builds web/, starts API on :8000, prints an admin token
+bash run.sh serve                       # builds web/, starts API on :8000, prints an admin token
 # open http://localhost:8000
 ```
 
 With no `deploy.yaml`, every role uses the single local Ollama (`ATTACK_AGENT_OLLAMA_HOST`,
 `ATTACK_AGENT_MODEL_NAME`). Copy `.env.example` to `.env` to change defaults.
+
+---
+
+## Commands
+
+Run from the repo root as `bash run.sh <command>` (or `./run.sh <command>`). With no command it
+prints the help.
+
+| Command | What it does | Runs |
+|---|---|---|
+| `chat` | One session in the terminal | `scripts/run_agent.sh` |
+| `serve` | API + web UI on :8000, prints the admin token | `scripts/serve.sh` |
+| `web` | Web UI dev server (start `serve` first) | `scripts/run_web_dev.sh` |
+| `install` | Install Ollama and pull `llama3.2:3b` | `scripts/install_ollama.sh` |
+| `node <model>...` | Model machine: expose Ollama on the network, pull models | `scripts/node_ollama.sh` |
+| `monitor --server <url> --token <token> --name <name>` | Report machine stats to the dashboard | `scripts/node_monitor.py` |
+| `eval [options]` | Synthetic-persona sessions | `attack-agent-eval` |
+| `analysis <report> [args]` | `accuracy`, `calibration`, `twin_match` or `ablations` | `analysis/` |
+| `test [pytest args]` | Run the tests | `pytest` |
+| `lint` | Check code style | `ruff` |
+
+`chat`, `serve`, `web` and `install` take no arguments; change their settings in `.env`.
+`run.sh` needs Bash, so on Windows use Git Bash or WSL, or run the underlying command directly.
 
 ---
 
@@ -71,7 +96,7 @@ On each **model machine**, install Ollama, pull its models, and make it reachabl
 (`OLLAMA_HOST=0.0.0.0`):
 
 - **Linux:** `sudo systemctl edit ollama` → add `[Service]` / `Environment="OLLAMA_HOST=0.0.0.0"`,
-  then `sudo systemctl restart ollama` (or run `bash scripts/node_ollama.sh <models>`).
+  then `sudo systemctl restart ollama` (or run `bash run.sh node <models>`).
 - **Windows:** `setx OLLAMA_HOST 0.0.0.0`, quit Ollama from the tray and restart it; allow the port
   (admin PowerShell): `New-NetFirewallRule -DisplayName Ollama -Direction Inbound -Protocol TCP
   -LocalPort 11434 -Action Allow`; set the Wi-Fi network profile to **Private**.
@@ -85,7 +110,7 @@ uv sync && (cd web && bun install && bun run build)
 ollama pull phi4-mini
 cp .env.example .env
 cp deploy.example.yaml deploy.yaml           # set the node IPs
-bash scripts/serve.sh                        # prints the admin token
+bash run.sh serve                            # prints the admin token
 ```
 
 **Updating:** `git pull` then `bash scripts/serve.sh` — that's all. The script syncs
@@ -136,7 +161,7 @@ Python and `psutil` by itself:
 #   macOS / Linux:  curl -LsSf https://astral.sh/uv/install.sh | sh
 #   Windows (PowerShell):  powershell -c "irm https://astral.sh/uv/install.ps1 | iex"
 
-uv run scripts/node_monitor.py --server http://<server-ip>:8000 --token <admin token> --name windows
+bash run.sh monitor --server http://<server-ip>:8000 --token <admin token> --name mac
 ```
 
 Use a different `--name` per machine (e.g. `windows`, `gpubox`, `mac`). Model-only laptops do
@@ -232,14 +257,15 @@ docs at `/docs`. Participant streams never carry live trait data.
 
 ```bash
 # Generate sessions with synthetic personas of known traits (needs model nodes up)
-uv run attack-agent-eval --personas all --repeats 3 --experiment accuracy
-uv run attack-agent-eval --profiler v1 --experiment ablation_v1      # ablation example
+bash run.sh eval --personas all --repeats 3 --experiment accuracy
+bash run.sh eval --profiler v1 --experiment ablation_v1      # ablation example
+bash run.sh eval --help                                      # all options
 
 # Tables/figures from SQLite
-uv run python -m analysis.accuracy       # Pearson r + MAE per trait vs ground truth
-uv run python -m analysis.calibration    # error by confidence bin
-uv run python -m analysis.twin_match     # match rate + confusion matrix by selection mode
-uv run python -m analysis.ablations --key profiler_version
+bash run.sh analysis accuracy       # Pearson r + MAE per trait vs ground truth
+bash run.sh analysis calibration    # error by confidence bin
+bash run.sh analysis twin_match     # match rate + confusion matrix by selection mode
+bash run.sh analysis ablations --key profiler_version
 ```
 
 ---
@@ -248,8 +274,8 @@ uv run python -m analysis.ablations --key profiler_version
 
 ```bash
 uv sync
-uv run pytest           # fully offline (fake model provider)
-uv run ruff check src tests analysis scripts
+bash run.sh test        # fully offline (fake model provider)
+bash run.sh lint
 cd web && bun install && bun run build
 ```
 
