@@ -173,7 +173,7 @@ export function Tabs({ tabs, initial }: { tabs: { key: string; label: string; ba
   const [active, setActive] = useState(initial ?? tabs[0]?.key);
   return (
     <div>
-      <div className="flex gap-1 border-b border-line overflow-x-auto">
+      <div className="flex gap-1 border-b border-line overflow-x-auto overflow-y-hidden">
         {tabs.map((t) => (
           <button key={t.key} onClick={() => setActive(t.key)}
             className={`px-3 py-2 text-sm whitespace-nowrap border-b-2 -mb-px transition ${

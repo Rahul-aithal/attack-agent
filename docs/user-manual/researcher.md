@@ -24,15 +24,14 @@ Before each session, check that:
 
 ## Home screen
 
-| Area | Purpose |
+The header holds **+ New session** (creates a session and shows its join code and link) and
+**Study report** (view, Markdown or PDF summary of all saved sessions). Below it are three tabs:
+
+| Tab | Shows |
 |---|---|
-| **+ New session** | creates a session and shows its join code and link |
-| **Study report** | Markdown or PDF summary of all saved sessions |
-| **Live now** | sessions in server memory: phase, replies, progress to the twin, questionnaire count, online state |
-| **Previous sessions** | everything, including after restarts; filter by all / resumable / complete |
-| **Node status** | health of each model node and any missing models |
-| **Machines** and **Model activity** | live laptop load and model calls |
-| **More** | full machine stats, per-model totals, routing and BYOK, experiments |
+| **Sessions** | **Live now** (sessions in server memory: phase, replies, progress to the twin, time left, questionnaire count, online state) and **Previous sessions** (everything, including after restarts; filter by all / resumable / complete) |
+| **Machines & models** | health of each model node and any missing models, model calls and per-model totals, live laptop load |
+| **Routing & experiments** | routing and BYOK nodes, experiments |
 
 > [!WARNING]
 > **+ New session** uses the public session endpoint. If `ATTACK_AGENT_PUBLIC_SESSIONS=false`, it
@@ -43,18 +42,22 @@ Before each session, check that:
 1. Click **+ New session** and give the participant the code or the link.
 2. Wait for **participant online**. The session starts when the participant connects; watching it
    from the dashboard does not start it.
-3. Watch the live screen:
+3. Watch the session screen. The top stays visible whatever tab is open:
 
-| Panel | Shows |
+| Area | Shows |
 |---|---|
 | Stepper and activity bar | current phase and which model role is working |
-| Live conversation | transcript; `A` agent, `P` participant, `SCN` scenario |
 | Progress to the twin | each stop condition, an *estimate* of replies and time left, and a live countdown of the chat time limit |
-| Twin prediction vs real outcome | prediction, agreement, every simulated reply, then MATCH or MISS |
-| Big Five (live) | radar of inferred scores; self-report is overlaid after the questionnaire |
-| Topic coverage and steering | confidence per trait and the optional controls |
-| Question and answer memory | what Alex asked and what was answered |
-| More | score history, evidence, decision trace, routing, machines |
+| Counts | participant replies, agent messages, questionnaire answers |
+
+The rest is in tabs:
+
+| Tab | Shows |
+|---|---|
+| **Conversation** | transcript (`A` agent, `P` participant, `SCN` scenario), question and answer memory, topic coverage and steering, live Big Five radar |
+| **Personality** | Big Five radar (self-report overlaid after the questionnaire), how the scores settled reply by reply, evidence |
+| **Twin & outcome** | prediction, agreement, every simulated reply, then MATCH or MISS; decision trace |
+| **Models & machines** | this session's model calls, node status, laptop load |
 
 ## When does profiling end?
 
@@ -120,7 +123,7 @@ completes or aborts.
 
 ## Routing and BYOK from the dashboard
 
-Under **More → Routing & BYOK**:
+On the home screen, under **Routing & experiments → Routing & BYOK**:
 
 1. **Add node**: name, kind, optional URL and API key. The key stays in server memory.
 2. **Apply routing**: pick a role and list `node/model` routes in priority order.
