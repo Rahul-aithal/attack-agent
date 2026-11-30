@@ -6,7 +6,7 @@ order: 10
 
 # Known issues
 
-State of the code on 26 November 2026. Remove a row when you fix it.
+State of the code on 30 November 2026. Remove a row when you fix it.
 
 ## Affects research results
 
@@ -44,7 +44,6 @@ The server is designed for a trusted study network.
 | `PUT /routing` silently drops unknown nodes and still reports success | `router.set_route` |
 | `public_sessions=false` also blocks researcher session creation | `api/app.py` |
 | API keys in `.env` are not seen by `api_key_env` | `router.from_config` |
-| Vite dev proxy is incomplete | `web/vite.config.ts` |
 | Dashboard experiments are never attached to dashboard sessions | `Researcher.tsx` |
 | Terminal client hangs after an empty line or `/status` during the scenario | `cli/chat.py` |
 | Terminal help says skipped questionnaire items count as 3; they are omitted | `cli/chat.py` |

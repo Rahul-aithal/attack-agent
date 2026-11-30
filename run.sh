@@ -13,12 +13,17 @@ Run the agent
   web                       Web UI dev server (start 'serve' first)
 
 Set up machines
-  install                   One machine: install Ollama, pull ATTACK_AGENT_MODEL_NAME
-                            (default llama3.2:3b), used by every role without deploy.yaml
-  node <model>...           Several machines: run on each model machine to expose Ollama
-                            on the network and pull the models you list (as in deploy.yaml)
+  install [node]            Install Ollama and pull this machine's models. With deploy.yaml:
+                            those of its node (found by IP, or named). Without:
+                            ATTACK_AGENT_MODEL_NAME (default llama3.2:3b)
+  node <model>...           Model machine without deploy.yaml: expose Ollama on the network
+                            and pull the models you list
   monitor --server <url> --token <token> --name <name>
                             Report this machine's stats to the dashboard
+
+Check
+  check                     Ask every routed model for a reply; list them and stop with
+                            an error if any is not running
 
 Research and development
   eval [options]            Synthetic-persona sessions ('eval --help' for options)
@@ -48,11 +53,15 @@ case "$cmd" in
     chat)    no_args "$cmd" $#; exec bash scripts/run_agent.sh ;;
     serve)   no_args "$cmd" $#; exec bash scripts/serve.sh ;;
     web)     no_args "$cmd" $#; exec bash scripts/run_web_dev.sh ;;
-    install) no_args "$cmd" $#; exec bash scripts/install_ollama.sh ;;
+    install)
+        [ $# -le 1 ] || die "'install' takes at most one node name from deploy.yaml"
+        exec bash scripts/install_ollama.sh "$@"
+        ;;
     node)
         [ $# -gt 0 ] || die "'node' needs at least one model, e.g. node gemma3:4b"
         exec bash scripts/node_ollama.sh "$@"
         ;;
+    check)   no_args "$cmd" $#; exec bash scripts/check_llms.sh ;;
     monitor) exec uv run scripts/node_monitor.py "$@" ;;
     eval)    exec uv run attack-agent-eval "$@" ;;
     analysis)

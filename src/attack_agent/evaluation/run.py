@@ -63,6 +63,7 @@ async def run_one(
             "profiler_version": settings.profiler_version,
             "extractor_mode": settings.extractor_mode,
             "stopping_rule": settings.stopping_rule,
+            "profiling_end": state.profiling_end,
             "known_traits": persona.traits,
         },
         settings=settings,
@@ -95,6 +96,9 @@ async def run_batch(args: argparse.Namespace) -> list[dict]:
         overrides["extractor_mode"] = args.extractor
     if args.no_stopping_rule:
         overrides["stopping_rule"] = False
+    # Synthetic participants reply instantly, so wall-clock time measures model speed, not the
+    # chat: a time limit would cut runs short at random. Turn limits still apply.
+    overrides["chat_time_limit_minutes"] = 0
     settings = Settings(**{**get_settings().model_dump(), **overrides})
 
     router = Router.from_settings(settings)

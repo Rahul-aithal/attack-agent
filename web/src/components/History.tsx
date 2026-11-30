@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { PastSession } from "../api";
-import { getHistory, participantLink, reopenSession, reportUrl } from "../api";
+import { getHistory, participantLink, reopenSession } from "../api";
+import { ReportButtons } from "./ReportButtons";
 import { Badge, Button, Panel } from "./ui";
 
 const STATUS_COLOR: Record<string, string> = { live: "green", complete: "blue", aborted: "red", interrupted: "amber" };
@@ -53,7 +54,7 @@ export function PreviousSessions({ token, refreshKey, onOpen }: { token: string;
             {r.steered && <Badge color="amber">steered</Badge>}
             <span className="ml-auto flex gap-1 items-center">
               {r.saved && (
-                <a className="underline text-slate-300" href={reportUrl(token, r.session_id, "md")} target="_blank" rel="noreferrer">report</a>
+                <ReportButtons token={token} sessionId={r.session_id} label="report" />
               )}
               {r.resumable && <Button variant="ghost" className="!px-2 !py-1 text-xs" onClick={() => resume(r)}>Resume</Button>}
               <Button variant="ghost" className="!px-2 !py-1 text-xs" onClick={() => onOpen(r.session_id, r.join_code)}>Open</Button>

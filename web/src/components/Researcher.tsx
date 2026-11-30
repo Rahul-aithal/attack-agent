@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AdminSocket, createSession, createExperiment, listExperiments, participantLink, postByok, putRouting, reportUrl } from "../api";
+import { AdminSocket, createSession, createExperiment, listExperiments, participantLink, postByok, putRouting } from "../api";
 import type { ConnState, LiveSession } from "../api";
 import type { SessionState } from "../useSession";
 import { useSession } from "../useSession";
@@ -7,7 +7,8 @@ import { Convergence, TraitRadar } from "./charts";
 import { MachinesCompact, MachinesPanel, ModelActivity } from "./Monitor";
 import { Memory, Steering, Transcript } from "./Steering";
 import { PreviousSessions } from "./History";
-import { PhaseStepper, ProfilingProgress, roughTime } from "./SessionView";
+import { PhaseStepper, ProfilingProgress, roughTime, TimeLeft } from "./SessionView";
+import { ReportButtons } from "./ReportButtons";
 import { Badge, Button, Input, Panel } from "./ui";
 
 const ROLES = ["agent", "extractor", "twin", "judge", "sim_participant"];
@@ -114,6 +115,7 @@ function LiveSessions({ rows, denied, onAttach, token }: { rows: LiveSession[]; 
               </span>
               {Math.round(r.progress.overall * 100)}%
               {r.progress.expected_turns_left > 0 && <> · ~{r.progress.expected_turns_left} more, {roughTime(r.progress.expected_seconds_left)}</>}
+              <TimeLeft p={r.progress} />
             </span>
           )}
           <span className={`text-xs ${r.questionnaire_submitted ? "text-emerald-400" : "text-slate-400"}`} title="questionnaire answered">📝 {r.questionnaire_answered}/{r.questionnaire_total}</span>
@@ -122,23 +124,11 @@ function LiveSessions({ rows, denied, onAttach, token }: { rows: LiveSession[]; 
               {r.participant_connected ? "● participant online" : "○ waiting for participant"}
             </span>
           )}
-          {r.finished && <ReportLinks token={token} sessionId={r.session_id} label="report" />}
+          {r.finished && <ReportButtons token={token} sessionId={r.session_id} label="report" />}
           <span className="ml-auto"><Button variant="ghost" onClick={() => onAttach(r.session_id, r.join_code)}>{r.finished ? "Open" : "Watch"}</Button></span>
         </div>
       ))}
     </div>
-  );
-}
-
-function ReportLinks({ token, sessionId, label }: { token: string; sessionId: string | null; label: string }) {
-  const cls = "text-xs underline text-slate-300 hover:text-white";
-  return (
-    <span className="text-xs text-slate-400 whitespace-nowrap">
-      {label}:{" "}
-      <a className={cls} href={reportUrl(token, sessionId, "md")} target="_blank" rel="noreferrer">Markdown</a>
-      {" · "}
-      <a className={cls} href={reportUrl(token, sessionId, "pdf")} title="converts to PDF on the server">PDF</a>
-    </span>
   );
 }
 
@@ -260,7 +250,7 @@ export function Researcher() {
           <div className="flex items-center gap-2 flex-wrap">
             <span className={`text-xs ${feed.conn === "open" ? "text-emerald-400" : "text-slate-500"}`}>{feed.conn === "open" ? "● live" : token ? "○ connecting…" : ""}</span>
             <Button onClick={newForParticipant} disabled={!authed}>+ New session</Button>
-            {authed && <ReportLinks token={token} sessionId={null} label="Study report" />}
+            {authed && <ReportButtons token={token} sessionId={null} label="Study report" />}
           </div>
         </div>
 
@@ -312,7 +302,7 @@ export function Researcher() {
           )}
           {watched?.device && <Badge color="slate">{watched.device}</Badge>}
           {state.interventions.length > 0 && <Badge color="amber">steered ×{state.interventions.length}</Badge>}
-          <span className="ml-auto">{watched?.finished && <ReportLinks token={token} sessionId={sessionId} label="Report" />}</span>
+          <span className="ml-auto">{watched?.finished && <ReportButtons token={token} sessionId={sessionId} label="Report" />}</span>
         </div>
         <PhaseStepper phase={waiting ? "" : state.phase} waiting={waiting} />
         {waiting

@@ -42,7 +42,8 @@ fallback:
 ## `roles`
 
 Each role lists routes in priority order, as `node/model` or `{node: x, model: y}`. The text before
-the first `/` is the node, so model names may contain `/`.
+the first `/` is the node, so model names may contain `/`. `bash run.sh install` and
+`bash run.sh check` read only the `node/model` form.
 
 ## `fallback`
 

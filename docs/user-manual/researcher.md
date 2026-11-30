@@ -49,7 +49,7 @@ Before each session, check that:
 |---|---|
 | Stepper and activity bar | current phase and which model role is working |
 | Live conversation | transcript; `A` agent, `P` participant, `SCN` scenario |
-| Progress to the twin | each stop condition and an *estimate* of replies and time left |
+| Progress to the twin | each stop condition, an *estimate* of replies and time left, and a live countdown of the chat time limit |
 | Twin prediction vs real outcome | prediction, agreement, every simulated reply, then MATCH or MISS |
 | Big Five (live) | radar of inferred scores; self-report is overlaid after the questionnaire |
 | Topic coverage and steering | confidence per trait and the optional controls |
@@ -58,15 +58,28 @@ Before each session, check that:
 
 ## When does profiling end?
 
-All four must hold, **or** the maximum is reached:
+The chat ends at the first of these:
 
-| Condition | Default |
-|---|---|
-| Replies | at least 8 |
-| Traits with confidence ≥ 0.5 | at least 4 of 5 |
-| Average confidence | at least 0.55 |
-| Profile stability | at least 0.75 |
-| Hard limit | 30 replies |
+1. **The profile is confident enough.** All four conditions hold:
+
+   | Condition | Default |
+   |---|---|
+   | Replies | at least 8 |
+   | Traits with confidence ≥ 0.5 | at least 4 of 5 |
+   | Average confidence | at least 0.55 |
+   | Profile stability | at least 0.75 |
+
+2. **The reply limit** is reached: 30 replies.
+3. **The time limit** runs out: 15 minutes (`ATTACK_AGENT_CHAT_TIME_LIMIT_MINUTES`, `0` for none).
+4. **You end it** with **End chat → twin**.
+
+The time limit is a hard stop. The clock starts with Alex's opening message and counts only while
+the server is running, so a restart does not use up time (a participant who is away still does).
+When it runs out, the chat ends even if the participant is in the middle of typing, and the session
+moves straight on to the twin and the simulated request. A chat cut short by the clock can end
+before the minimum of 8 replies, with a weaker profile; the session report shows why each chat
+ended and how long it took. The dashboard shows the time left, turning amber in the last two
+minutes.
 
 ## Steering (optional)
 
@@ -102,7 +115,7 @@ Available only during the profiling chat.
 
 **Open** shows a session. **Resume** makes an aborted or interrupted one live again; the
 participant rejoins with the same code. A participant who only timed out can rejoin without your
-help. **report** appears once a session has been saved to the database, which happens when it
+help. The **report** buttons appear once a session has been saved to the database, which happens when it
 completes or aborts.
 
 ## Routing and BYOK from the dashboard

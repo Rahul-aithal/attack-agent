@@ -112,7 +112,8 @@ def session_report_md(session_id: str, settings: Settings | None = None) -> str 
         ("Duration", duration),
         ("Device", cfg.get("device") or "unknown"),
         ("Participant replies (chat + scenario)", len(participant_turns)),
-        ("Profiling stop", _stop_reason(s)),
+        ("Profiling stop", _stop_reason(s, cfg)),
+        ("Profiling chat time", _minutes(cfg.get("chat_seconds"), cfg.get("chat_time_limit_minutes"))),
         ("Questionnaire answered", f"{q['answered']}/50" if q else "not taken"),
         ("Persuasion principle", s.get("principle") or "–"),
         ("Selection mode", s.get("selection_mode") or "–"),
@@ -267,13 +268,34 @@ def session_report_md(session_id: str, settings: Settings | None = None) -> str 
     return "\n".join(out) + "\n"
 
 
-def _stop_reason(s: dict) -> str:
+_PROFILING_END = {
+    "stop_rule": "profile confident (stop rule met)",
+    "max_turns": "reply limit reached",
+    "time_limit": "time limit reached",
+    "researcher": "ended by the researcher",
+}
+
+
+def _stop_reason(s: dict, cfg: dict | None = None) -> str:
+    end = (cfg or {}).get("profiling_end")
+    if end in _PROFILING_END:
+        return _PROFILING_END[end]
+    # sessions saved before profiling_end was recorded
     reason = s.get("completion_reason") or ""
     if "'forced_by_max_turns': True" in reason:
-        return "max turns reached"
-    if "'turns_ok': True" in reason:
-        return "profile confident"
+        return "reply limit reached"
+    if all(f"'{k}': True" in reason for k in ("turns_ok", "evidence_ok", "confidence_ok", "stability_ok")):
+        return "profile confident (stop rule met)"
     return "ended early" if s.get("turn_count") else "–"
+
+
+def _minutes(seconds, limit_minutes) -> str:
+    if seconds is None:
+        return "–"
+    text = f"{seconds / 60:.1f} min"
+    if limit_minutes:
+        text += f" (limit {limit_minutes:g} min)"
+    return text
 
 
 # ----------------------------------------------------------------------------- study

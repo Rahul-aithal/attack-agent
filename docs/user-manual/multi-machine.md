@@ -32,14 +32,24 @@ flowchart LR
   S --> O3[gpubox Ollama: gemma3:4b]
 ```
 
-> [!NOTE]
-> `bash run.sh install` is for the single-machine setup and pulls one model for every role. Here
-> each machine pulls only its own models, with `bash run.sh node <model>...` or `ollama pull`, and
-> `deploy.yaml` on the server decides which role uses which.
+`deploy.yaml` on the server decides which role uses which model. Each machine needs only its own
+node's models.
 
 ## 1. Prepare each model machine
 
 Install Ollama, pull the models, and let it listen on the network.
+
+If the machine has the repository and a copy of `deploy.yaml`, one command installs Ollama and
+pulls every model the roles and `fallback` route to it:
+
+```bash
+bash run.sh install            # finds this machine's node by its IP address
+bash run.sh install gpubox     # or name the node
+```
+
+It does not change what Ollama listens on, so still follow the steps below for that. A node with a
+`localhost` URL (the server) is never detected automatically; name it. Without `deploy.yaml` on the
+machine, pull the models by hand as shown below.
 
 **Linux**
 
@@ -77,9 +87,9 @@ curl http://<node-ip>:11434/api/tags
 
 ```bash
 git clone https://github.com/Rahul-aithal/attack-agent.git && cd attack-agent
-ollama pull phi4-mini
 cp .env.example .env
 cp deploy.example.yaml deploy.yaml    # edit the node URLs
+bash run.sh install mac               # pulls this node's models (phi4-mini)
 bash run.sh serve                     # prints the admin token
 ```
 
@@ -92,6 +102,19 @@ to `http://<server-ip>:8000`.
 > [!TIP]
 > On macOS keep the repository outside iCloud-synced `Documents` or `Desktop`. On a phone hotspot
 > use local IPs and turn off AP/client isolation.
+
+## Check every model
+
+Before a session, on the server machine:
+
+```bash
+bash run.sh check
+```
+
+It asks each model that any role or `fallback` routes to for a short reply, one at a time and
+without falling back, and prints `OK` or `FAIL` with the reason. If any model fails it stops with
+exit status 1, so `bash run.sh check && bash run.sh serve` starts the server only when everything
+answers. Only Ollama nodes are tested; cloud nodes are shown as `SKIP`.
 
 ## Monitoring
 

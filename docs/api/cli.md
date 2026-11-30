@@ -20,8 +20,9 @@ those directly.
 | `chat` | one session in the terminal | `scripts/run_agent.sh` → [`attack-agent`](#attack-agent) |
 | `serve` | API and web UI on :8000; prints the admin token | `scripts/serve.sh` → [`attack-agent-serve`](#attack-agent-serve) |
 | `web` | web UI development server (start `serve` first) | `scripts/run_web_dev.sh` |
-| `install` | **one machine only**: install Ollama and pull `ATTACK_AGENT_MODEL_NAME` (default `llama3.2:3b`) | `scripts/install_ollama.sh` |
-| `node <model>...` | **several machines**: on each model machine, expose Ollama on the network and pull its models | `scripts/node_ollama.sh` |
+| `install [node]` | install Ollama and pull this machine's models: those of its `deploy.yaml` node (found by IP address, or named), else `ATTACK_AGENT_MODEL_NAME` (default `llama3.2:3b`) | `scripts/install_ollama.sh` |
+| `check` | ask every routed model for a reply; exit status 1 if any is not running | `scripts/check_llms.sh` |
+| `node <model>...` | model machine without `deploy.yaml`: expose Ollama on the network and pull the listed models | `scripts/node_ollama.sh` |
 | `monitor --server <url> --token <token> --name <name>` | report this machine's stats to the dashboard | `scripts/node_monitor.py`, [options](../user-manual/multi-machine.md#monitoring) |
 | `eval [options]` | synthetic-persona sessions | [`attack-agent-eval`](#attack-agent-eval) |
 | `analysis <report> [args]` | `accuracy`, `calibration`, `twin_match` or `ablations` | [`analysis/`](#analysis) |
@@ -29,7 +30,7 @@ those directly.
 | `lint` | check code style | `ruff check src tests analysis scripts` |
 | `docs [dev\|build\|preview]` | documentation site; `dev` by default | `scripts/docs.sh` |
 
-`chat`, `serve`, `web`, `install` and `lint` take no arguments; change their behaviour in `.env`
+`chat`, `serve`, `web`, `check` and `lint` take no arguments; change their behaviour in `.env`
 (see [Configuration](../reference/configuration.md)). A wrong command or argument prints a short
 error and exits with status 2.
 
@@ -90,7 +91,9 @@ These are what `run.sh` calls.
 | `scripts/run_agent.sh` | prepare (as `serve.sh` does), then run the terminal client `attack-agent` |
 | `scripts/_prepare.sh` | shared setup, sourced by the two above |
 | `scripts/run_web_dev.sh` | Vite development server |
-| `scripts/install_ollama.sh` | install and start Ollama, pull `ATTACK_AGENT_MODEL_NAME` (shell, then `.env`, default `llama3.2:3b`); warns if `deploy.yaml` exists |
+| `scripts/install_ollama.sh [NODE]` | install and start Ollama, pull this machine's models |
+| `scripts/check_llms.sh` | one request to each routed `node/model`, without fallback |
+| `scripts/_models.sh` | shared by the two above: reads `deploy.yaml` (routes as `node/model`) or `.env` |
 | `scripts/node_ollama.sh MODEL…` | bind Ollama to the network and pull models |
 | `scripts/node_monitor.py` | report machine stats; [options](../user-manual/multi-machine.md#monitoring) |
 | `scripts/docs.sh [dev\|build\|preview]` | install the docs' dependencies and run VitePress |

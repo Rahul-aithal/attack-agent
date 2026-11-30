@@ -9,6 +9,9 @@ export interface Progress {
   checks: { turns: Check; traits_ready: Check; confidence: Check; stability: Check };
   max_turns: number; stopping_rule: boolean; converging: boolean;
   expected_turns_left: number; expected_seconds_left: number; seconds_per_turn: number;
+  // chat time limit (null when there is none)
+  time_limit_seconds?: number | null; seconds_elapsed?: number; seconds_left?: number | null;
+  deadline_at?: string | null; time_bound?: boolean;
 }
 
 export interface ChatMsg { who: "agent" | "participant" | "scenario"; text: string; scn?: boolean; }
@@ -39,6 +42,8 @@ export interface SessionState {
   memory: { turn: number; topic: string | null; question: string; answer: string }[];
   rewrites: number;
   progress?: Progress;
+  /** why the profiling chat ended: stop_rule | max_turns | time_limit | researcher */
+  profilingEnd?: { reason: string | null; replies: number; seconds: number };
   interventions: { type: string; turn: number; phase: string; at: string; focus?: string[] | null; note?: string | null }[];
 }
 
@@ -109,6 +114,9 @@ export function useSession() {
           ns.convergence = [...s.convergence, row];
           break;
         }
+        case "profiling_end":
+          ns.profilingEnd = { reason: e.reason, replies: e.replies, seconds: e.seconds };
+          break;
         case "scenario_message":
           // from_agent: delivered by the chat assistant itself; renders as its own next message,
           // so only the separate-contact variant keeps the "scenario" presentation.

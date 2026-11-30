@@ -322,10 +322,10 @@ async def test_observer_sees_every_event_including_late_join(tmp_path):
 
 
 def _fake_engine(tmp_path, **overrides):
-    settings = Settings(
-        min_turns=2, max_turns=3, health_cache_seconds=0, output_dir=tmp_path,
-        twin_enabled=True, questionnaire_enabled=True, **overrides,
-    )
+    settings = Settings(**{
+        "min_turns": 2, "max_turns": 3, "health_cache_seconds": 0, "output_dir": tmp_path,
+        "twin_enabled": True, "questionnaire_enabled": True, **overrides,
+    })
     node = FakeProvider("fake")
     roles = {r: [Route("fake", "m")] for r in
              ["agent", "extractor", "twin", "judge", "sim_participant"]}
@@ -625,3 +625,77 @@ async def test_profile_events_report_progress_to_the_twin(tmp_path):
     assert 0 <= first["overall"] <= last["overall"] <= 1
     assert first["expected_turns_left"] >= last["expected_turns_left"]
     assert last["expected_seconds_left"] >= 0 and last["seconds_per_turn"] >= 0
+
+
+# ----------------------------------------------------------------- chat time limit
+@pytest.mark.asyncio
+async def test_time_limit_ends_the_chat_while_waiting_for_a_reply(tmp_path):
+    """A participant who never answers must not hold the session: when the time limit runs out
+    the chat ends and the session moves on to the twin and the scenario."""
+    engine = _fake_engine(tmp_path, min_turns=50, max_turns=100, chat_time_limit_minutes=0.01)
+    profiling_waits, phases, end = 0, [], None
+    phase = ""
+    async for event in engine.events():
+        t = event["type"]
+        if t == "phase_change":
+            phase = event["phase"]
+            phases.append(phase)
+        elif t == "profiling_end":
+            end = event
+        elif t == "await_message" and phase == "profiling":
+            profiling_waits += 1
+            if profiling_waits == 1:
+                engine.submit_message("I plan ahead and love helping people")
+            # later profiling prompts are left unanswered: the clock must end the chat
+        elif t == "await_message":
+            engine.submit_message("Sure, here you go.")
+        elif t == "await_questionnaire":
+            engine.submit_questionnaire({i: 3 for i in range(1, 51)})
+    assert engine.state.profiling_end == "time_limit"
+    assert end is not None and end["reason"] == "time_limit" and end["replies"] == 1
+    assert 0.6 <= engine.state.chat_seconds < 5
+    assert "twin_handoff" in phases and "complete" in phases
+
+
+@pytest.mark.asyncio
+async def test_time_limit_zero_means_no_limit_and_progress_reports_it(tmp_path):
+    engine = _fake_engine(tmp_path, stopping_rule=False, chat_time_limit_minutes=0)
+    progress = []
+    async for event in engine.events():
+        if event["type"] == "profile":
+            progress.append(event["progress"])
+        elif event["type"] == "await_message":
+            engine.submit_message("I plan ahead and love helping people")
+        elif event["type"] == "await_questionnaire":
+            engine.submit_questionnaire({i: 3 for i in range(1, 51)})
+    assert engine.state.profiling_end == "max_turns"
+    assert progress[-1]["time_limit_seconds"] is None and progress[-1]["seconds_left"] is None
+
+
+@pytest.mark.asyncio
+async def test_time_limit_is_reported_in_progress_and_caps_the_estimate(tmp_path):
+    engine = _fake_engine(tmp_path, min_turns=20, max_turns=30, chat_time_limit_minutes=10)
+    progress = None
+    async for event in engine.events():
+        if event["type"] == "profile":
+            progress = event["progress"]
+            engine.finish_profiling()
+        elif event["type"] == "await_message":
+            engine.submit_message("I plan ahead and love helping people")
+        elif event["type"] == "await_questionnaire":
+            engine.submit_questionnaire({i: 3 for i in range(1, 51)})
+    assert progress["time_limit_seconds"] == 600
+    assert 0 < progress["seconds_left"] <= 600
+    assert progress["expected_seconds_left"] <= progress["seconds_left"]
+    assert engine.state.profiling_end == "researcher"
+
+
+def test_chat_clock_survives_a_checkpoint_resume(tmp_path):
+    """Time already used is kept in the checkpoint, so a restart does not reset the clock."""
+    from attack_agent.state import AgentState as State
+
+    engine = _fake_engine(tmp_path, chat_time_limit_minutes=1)
+    engine.state.chat_seconds = 50
+    restored = SessionEngine(engine.router, state=State(**engine.state.model_dump()),
+                             settings=engine.settings)
+    assert 9 <= restored._time_left() <= 10

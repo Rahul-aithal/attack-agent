@@ -27,6 +27,10 @@ class AgentState(BaseModel):
     profile_stability: float = 0.0
     profile_complete: bool = False
     completion_reason: str = ""
+    # why the profiling chat ended: stop_rule | max_turns | time_limit | researcher
+    profiling_end: str | None = None
+    # seconds the profiling chat has run (live time only); checked against chat_time_limit_minutes
+    chat_seconds: float = 0.0
     twin_data_written: bool = False
     twin_prediction: TwinPrediction | None = None
     current_principle: StrategyPrinciple | None = None

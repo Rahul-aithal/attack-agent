@@ -9,7 +9,7 @@ DEBRIEF -> COMPLETE (or ABORTED).
 
 Event types emitted (each a dict with a ``type`` key):
   phase_change, agent_message, agent_token, trait_update, profile, await_message,
-  twin_prediction, scenario_message, outcome, await_questionnaire, questionnaire_result,
+  profiling_end, twin_prediction, scenario_message, outcome, await_questionnaire, questionnaire_result,
   debrief, complete, error, aborted
 """
 
@@ -20,7 +20,7 @@ import math
 import re
 import time
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from loguru import logger
@@ -95,6 +95,8 @@ class SessionEngine:
         self._input: asyncio.Queue[dict] = asyncio.Queue()
         self._task: asyncio.Task | None = None
         self._aborted = False
+        # profiling-chat clock (see chat_time_limit_minutes); runs only while the chat is live
+        self._clock_start: float | None = None
 
     # ------------------------------------------------------------------ public API
     @property
@@ -220,6 +222,7 @@ class SessionEngine:
     # ------------------------------------------------------------------ checkpoints / resume
     def _checkpoint(self) -> None:
         """Save the full session state so it can be resumed after a restart or a rejoin."""
+        self._fold_clock()
         try:
             save_checkpoint(self.state, self.settings.output_dir)
         except Exception as exc:  # never let disk trouble break a live session
@@ -273,6 +276,29 @@ class SessionEngine:
             )
         await self._emit("resumed", phase=s.phase.value)
 
+    # ------------------------------------------------------------------ chat time limit
+    def _fold_clock(self) -> None:
+        """Add the time since the clock last started to state.chat_seconds (kept in checkpoints)."""
+        if self._clock_start is not None:
+            now = time.monotonic()
+            self.state.chat_seconds += now - self._clock_start
+            self._clock_start = now
+
+    def _chat_elapsed(self) -> float:
+        running = time.monotonic() - self._clock_start if self._clock_start is not None else 0.0
+        return self.state.chat_seconds + running
+
+    def _time_left(self) -> float | None:
+        """Seconds left in the profiling chat, or None when there is no time limit."""
+        limit = self.settings.chat_time_limit_minutes * 60
+        if limit <= 0:
+            return None
+        return max(0.0, limit - self._chat_elapsed())
+
+    def _time_up(self) -> bool:
+        left = self._time_left()
+        return left is not None and left <= 0
+
     async def _next_input(self) -> dict:
         if self._aborted and self._input.empty():
             return {"kind": "abort"}
@@ -313,6 +339,15 @@ class SessionEngine:
         else:
             per_turn = 45.0  # planning default until there is data
 
+        # the time limit caps both the expected replies and the expected time
+        left = self._time_left()
+        limit = self.settings.chat_time_limit_minutes * 60
+        time_bound = False
+        if left is not None:
+            by_time = math.ceil(left / per_turn) if per_turn > 0 else eta
+            if by_time < eta:
+                eta, time_bound = by_time, True
+
         def part(value: float, target: float) -> float:
             return round(min(1.0, value / target) if target else 1.0, 3)
 
@@ -331,6 +366,7 @@ class SessionEngine:
         overall = min(1.0, max(
             sum(c["progress"] for c in checks.values()) / len(checks),  # all conditions met
             turns / cfg.max_turns if cfg.max_turns else 0.0,            # or the turn limit
+            self._chat_elapsed() / limit if limit > 0 else 0.0,         # or the time limit
         ))
         return {
             "overall": round(overall, 3),
@@ -338,7 +374,15 @@ class SessionEngine:
             "max_turns": cfg.max_turns,
             "stopping_rule": cfg.stopping_rule,
             "expected_turns_left": eta,
-            "expected_seconds_left": round(eta * per_turn),
+            "expected_seconds_left": round(min(eta * per_turn, left) if left is not None
+                                           else eta * per_turn),
+            "time_limit_seconds": round(limit) if limit > 0 else None,
+            "seconds_elapsed": round(self._chat_elapsed()),
+            "seconds_left": round(left) if left is not None else None,
+            # absolute end time, so a dashboard can count down between replies (and after replay)
+            "deadline_at": (datetime.now(UTC) + timedelta(seconds=left)).isoformat()
+            if left is not None else None,
+            "time_bound": time_bound,
             "seconds_per_turn": round(per_turn),
             "converging": conf_turns is not None,
         }
@@ -389,10 +433,18 @@ class SessionEngine:
         # ---- PROFILING ----
         if not self._resumed or s.phase in (Phase.CONSENT, Phase.PROFILING):
             await self._set_phase(Phase.PROFILING)
-            if not s.conversation_history:
-                await self._opening()
-            if not await self._profiling_loop():
+            self._clock_start = time.monotonic()
+            try:
+                if not s.conversation_history:
+                    await self._opening()
+                finished = await self._profiling_loop()
+            finally:
+                self._fold_clock()
+                self._clock_start = None
+            if not finished:
                 return await self._do_abort()
+            await self._emit("profiling_end", reason=s.profiling_end, replies=s.turn_count,
+                             seconds=round(s.chat_seconds))
 
         # ---- TWIN HANDOFF + SIMULATION (until the scenario has been answered) ----
         if s.real_outcome is None:
@@ -432,12 +484,23 @@ class SessionEngine:
 
     async def _profiling_loop(self) -> bool:
         """Chat until the profile is complete. False means the session was aborted."""
+        state = self.state
         while True:
+            if self._time_up():
+                state.profiling_end = "time_limit"
+                return True
             await self._emit("await_message", context="profiling")
-            msg = await self._next_input()
+            left = self._time_left()
+            try:
+                msg = await (asyncio.wait_for(self._next_input(), left) if left is not None
+                             else self._next_input())
+            except TimeoutError:  # the participant was still on their reply when time ran out
+                state.profiling_end = "time_limit"
+                return True
             if self._is_abort(msg):
                 return False
             if msg["kind"] == "finish_profiling":
+                state.profiling_end = "researcher"
                 return True
             if msg["kind"] != "message":
                 continue
@@ -448,9 +511,17 @@ class SessionEngine:
             complete = await self._process_profiling_turn(text)
             await self._profile_event()
             self._checkpoint()
-            if (complete and self.settings.stopping_rule) or self._finish_requested:
+            if self._finish_requested:
+                state.profiling_end = "researcher"
                 return True
-            if self.state.turn_count >= self.settings.max_turns:
+            if complete and self.settings.stopping_rule:
+                state.profiling_end = "stop_rule"
+                return True
+            if state.turn_count >= self.settings.max_turns:
+                state.profiling_end = "max_turns"
+                return True
+            if self._time_up():
+                state.profiling_end = "time_limit"
                 return True
 
     async def _twin_handoff(self):
@@ -551,6 +622,7 @@ class SessionEngine:
             (complete and self.settings.stopping_rule)
             or state.turn_count >= self.settings.max_turns
             or self._finish_requested
+            or self._time_up()
         )
         reply = None
         if not last_turn:
