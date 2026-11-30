@@ -100,7 +100,12 @@ def create_app() -> FastAPI:
     # -------------------------------------------------------------- meta
     @app.get("/health")
     async def health():
-        return {"status": "ok", "roles": list(ROLES)}
+        return {
+            "status": "ok",
+            "roles": list(ROLES),
+            # the consent screen tells participants where their data is stored
+            "cloud_database": app.state.manager.settings.stores_data_remotely,
+        }
 
     @app.get("/questionnaire")
     async def get_questionnaire():

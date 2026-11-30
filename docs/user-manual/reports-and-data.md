@@ -36,7 +36,7 @@ curl -H "X-Admin-Token: $TOKEN" "http://localhost:8000/report?format=pdf" -o stu
 
 | Location | Contents |
 |---|---|
-| `outputs/attack_agent.db` | finished and aborted sessions |
+| `outputs/attack_agent.db`, or Neon [if selected](../developer-manual/storage.md#using-neon) | finished and aborted sessions |
 | `outputs/checkpoints/<id>.json` | full state of every session, **including the chat** |
 | `outputs/twin_data.txt` | profile hand-off of the most recent session |
 | `outputs/logs/` | debug logs from the terminal client |
@@ -67,7 +67,9 @@ Find a session ID from a join code under **Previous sessions**, or with
 - Use pseudonymous participant IDs. Never put names or emails in them.
 - Chats can contain personal information even though Alex is told not to ask for identifying or
   sensitive details. Treat the database as sensitive.
-- With local models, data stays on the study's machines. **Adding a cloud (BYOK) node sends
+- With local models and the default SQLite database, data stays on the study's machines.
+  Choosing [Neon](../developer-manual/storage.md#using-neon) stores it with an outside provider.
+  **Adding a cloud (BYOK) node sends
   conversation text to that provider**; make sure your consent text and ethics approval allow it.
 - The automatic safety filter checks the **scenario messages** only, not the ordinary chat replies.
   See [its limits](../developer-manual/scenario-and-twin.md#safety-filter).

@@ -11,10 +11,37 @@ Two stores serve different purposes.
 | Store | Written | Purpose |
 |---|---|---|
 | Checkpoint JSON (`storage/checkpoints.py`) | at creation, after turns and phase changes | resume |
-| SQLite (`storage/repository.py`) | when a session completes or aborts | analysis, reports, export |
+| SQLite or Neon (`storage/repository.py`) | when a session completes or aborts | analysis, reports, export |
 
 Persisting replaces any earlier rows for the session, so it is safe to repeat. Calls from async code
 use `asyncio.to_thread`.
+
+## Using Neon
+
+SQLite is the default. To save to [Neon](https://neon.com) (hosted Postgres) instead, put the
+connection string from the Neon dashboard in `.env` on the server machine:
+
+```bash
+ATTACK_AGENT_NEON_URL=postgresql://user:password@ep-example.region.aws.neon.tech/neondb?sslmode=require
+```
+
+Then choose it for one run, or set `ATTACK_AGENT_DATABASE=neon` in `.env` to keep it:
+
+```bash
+ATTACK_AGENT_DATABASE=neon bash run.sh serve
+```
+
+- Tables are created on first connection. `serve` refuses to start if the database cannot be
+  opened.
+- The same variable selects the database for `chat`, `eval` and `analysis`.
+- **Nothing is copied between databases.** Each shows only the sessions saved to it.
+- Checkpoints, including the chat, stay on the server machine either way.
+- A failed save is retried twice. If it still fails, the server logs that the session was not saved
+  and keeps its checkpoint.
+
+> [!CAUTION]
+> With Neon, research data is stored by an outside provider. The consent screen says so
+> automatically. Check that your ethics approval allows it before collecting data.
 
 ## Tables
 

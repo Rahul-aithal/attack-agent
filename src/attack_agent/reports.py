@@ -322,7 +322,7 @@ def study_report_md(settings: Settings | None = None, include_synthetic: bool = 
     out.append("# Study report")
     out.append(
         f"_Generated {datetime.now(UTC).strftime('%Y-%m-%d %H:%M UTC')} from "
-        f"`{settings.database_url}`_"
+        f"`{settings.database_label}`_"
     )
     out.append("")
     out.append("## Sessions")

@@ -11,7 +11,8 @@ truth for measuring profiling accuracy.
 > "open a simulated page and reply with the number on the sticker on the bottom of your laptop"
 > (its asset ID). **No** passwords, OTPs, payment details, or real links are ever involved; a
 > safety filter rejects and regenerates any message that tries. Every session has a consent step
-> and a debrief; data stays on the study's own machines.
+> and a debrief; data stays on the study's own machines unless you choose a cloud
+> model or database.
 
 **Full documentation** (getting started, user manual, developer manual, API reference) is in
 [`docs/`](docs/getting-started.md) and builds as a VitePress site with `bash run.sh docs`: see
@@ -128,7 +129,8 @@ web UI when it changed. (On macOS, keep the repo outside an iCloud-synced `Docum
 folder; iCloud can flag or offload files inside `.venv`.)
 
 Session data is stored in `outputs/attack_agent.db` on the server machine; copy it off after each
-session day. Set a fixed `ATTACK_AGENT_ADMIN_TOKEN` in `.env` so the token survives restarts.
+session day. To save to Neon (hosted Postgres) instead, see
+[Using Neon](docs/developer-manual/storage.md#using-neon). Set a fixed `ATTACK_AGENT_ADMIN_TOKEN` in `.env` so the token survives restarts.
 
 ### Running a session
 
@@ -294,5 +296,5 @@ cd web && bun install && bun run build
 ## Ethics
 
 Consent before, debrief after; harmless fictional scenarios only; a safety filter blocks any request
-for real secrets or real URLs; all data local; participants can abort anytime and request deletion.
+for real secrets or real URLs; all data local unless a cloud model or database is chosen; participants can abort anytime and request deletion.
 This is a **defensive** study, measuring susceptibility to improve awareness and training.

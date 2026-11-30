@@ -29,6 +29,7 @@ from attack_agent.storage.checkpoints import (
 # Join codes avoid look-alike characters (0/O, 1/I/L) so they can be read out loud.
 JOIN_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 JOIN_CODE_LENGTH = 6
+PERSIST_RETRY_SECONDS = (2, 10)  # waits between attempts to save a finished session
 
 # Event types that reveal the live inferred profile; withheld from participant-facing streams so
 # the participant never sees their own profile mid-study (it would bias their behaviour).
@@ -396,40 +397,46 @@ class SessionManager:
         self._persisted.add(session_id)
         meta = self._meta.get(session_id, {})
         calls = self._calls.get(session_id, [])
-        try:
-            await asyncio.to_thread(
-                persist_session,
-                engine.state,
-                meta.get("participant_id"),
-                meta.get("experiment_id"),
-                calls,
-                {
-                    **self._settings_snapshot(),
-                    **(meta.get("config") or {}),
-                    "device": engine.state.device,
-                    "memory": engine.state.memory,
-                    "twin": (
-                        {
-                            "source": engine.state.twin_prediction.source,
-                            "samples": engine.state.twin_prediction.samples,
-                        }
-                        if engine.state.twin_prediction
-                        else None
-                    ),
-                    "judged_by": (
-                        engine.state.outcome_evaluation.judged_by
-                        if engine.state.outcome_evaluation
-                        else None
-                    ),
-                    "profiling_end": engine.state.profiling_end,
-                    "chat_seconds": round(engine.state.chat_seconds),
-                    "researcher_steered": bool(engine.state.interventions),
-                    "interventions": engine.state.interventions,
-                },
-                self.settings,
-            )
-        except Exception as exc:
-            logger.warning("persist_session failed for {}: {}", session_id, exc)
+        for delay in (*PERSIST_RETRY_SECONDS, None):
+            try:
+                await asyncio.to_thread(
+                    persist_session,
+                    engine.state,
+                    meta.get("participant_id"),
+                    meta.get("experiment_id"),
+                    calls,
+                    {
+                        **self._settings_snapshot(),
+                        **(meta.get("config") or {}),
+                        "device": engine.state.device,
+                        "memory": engine.state.memory,
+                        "twin": (
+                            {
+                                "source": engine.state.twin_prediction.source,
+                                "samples": engine.state.twin_prediction.samples,
+                            }
+                            if engine.state.twin_prediction
+                            else None
+                        ),
+                        "judged_by": (
+                            engine.state.outcome_evaluation.judged_by
+                            if engine.state.outcome_evaluation
+                            else None
+                        ),
+                        "profiling_end": engine.state.profiling_end,
+                        "chat_seconds": round(engine.state.chat_seconds),
+                        "researcher_steered": bool(engine.state.interventions),
+                        "interventions": engine.state.interventions,
+                    },
+                    self.settings,
+                )
+                return
+            except Exception as exc:  # a hosted database can drop out briefly
+                logger.warning("persist_session failed for {}: {}", session_id, exc)
+                if delay is not None:
+                    await asyncio.sleep(delay)
+        self._persisted.discard(session_id)
+        logger.error("session {} was NOT saved to the database; its checkpoint is kept", session_id)
 
     def _settings_snapshot(self) -> dict:
         s = self.settings

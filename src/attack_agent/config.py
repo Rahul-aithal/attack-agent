@@ -9,7 +9,9 @@ below. Model routing across machines is configured separately in ``deploy.yaml``
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -81,7 +83,11 @@ class Settings(BaseSettings):
     # ---- storage / outputs ----
     output_dir: Path = Path("outputs")
     log_dir: Path = Path("outputs/logs")
+    # Which database to use: "sqlite" (database_url) or "neon" (neon_url, hosted Postgres).
+    database: Literal["sqlite", "neon"] = "sqlite"
     database_url: str = "sqlite:///outputs/attack_agent.db"
+    # Neon connection string. It holds a password: keep it in .env and never log it.
+    neon_url: str = Field(default="", repr=False)
 
     # ---- API ----
     api_host: str = "0.0.0.0"
@@ -93,6 +99,36 @@ class Settings(BaseSettings):
     public_sessions: bool = True  # participants may start a session without the admin token
     cors_origins: str = "*"
     web_dist: Path = Path("web/dist")
+
+    @property
+    def active_database_url(self) -> str:
+        """The SQLAlchemy URL of the selected database."""
+        url = self.database_url
+        if self.database == "neon":
+            url = self.neon_url.strip()
+            if not url:
+                raise ValueError("ATTACK_AGENT_DATABASE=neon needs ATTACK_AGENT_NEON_URL")
+        # Neon hands out postgresql:// URLs; use the installed psycopg (v3) driver for them
+        for prefix in ("postgresql://", "postgres://"):
+            if url.startswith(prefix):
+                return "postgresql+psycopg://" + url[len(prefix) :]
+        return url
+
+    @property
+    def database_label(self) -> str:
+        """The selected database, safe to show: no user name, password or query string."""
+        url = self.active_database_url
+        if url.startswith("sqlite"):
+            return url
+        parts = urlsplit(url)
+        return f"{parts.scheme.split('+')[0]}://{parts.hostname or ''}{parts.path}"
+
+    @property
+    def stores_data_remotely(self) -> bool:
+        """True if saved sessions leave this machine (participants are told at consent)."""
+        url = self.active_database_url
+        local_hosts = (None, "localhost", "127.0.0.1", "::1")
+        return not url.startswith("sqlite") and urlsplit(url).hostname not in local_hosts
 
 
 @lru_cache
