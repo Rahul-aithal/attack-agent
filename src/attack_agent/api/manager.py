@@ -34,7 +34,7 @@ JOIN_CODE_LENGTH = 6
 # the participant never sees their own profile mid-study (it would bias their behaviour).
 RESEARCHER_ONLY_EVENTS = {
     "trait_update", "profile", "twin_prediction", "agent_plan", "intervention", "memory",
-    "agent_rewrite",
+    "agent_rewrite", "profiling_end",
 }
 
 
@@ -363,6 +363,13 @@ class SessionManager:
         if self._admin_feeds:
             self._broadcast({"type": "sessions", "sessions": self.list_sessions()})
 
+    async def wait_saved_if_finished(self, session_id: str) -> None:
+        """If a live session has just finished, wait until it is in the database (its report and
+        export read from there). Returns at once for running or unknown sessions."""
+        engine = self.sessions.get(session_id)
+        if engine is not None and engine.finished:
+            await self.wait_persisted(session_id)
+
     async def wait_persisted(self, session_id: str) -> None:
         """Block until the finished session has been written (so an export right after works)."""
         task = self._watchers.get(session_id)
@@ -376,6 +383,7 @@ class SessionManager:
                 self._broadcast_sessions()
         self._broadcast_sessions()  # now marked finished
         await self.persist(session_id)
+        self._broadcast_sessions()  # and saved: its report is available
 
     def get(self, session_id: str) -> SessionEngine | None:
         return self.sessions.get(session_id)
@@ -413,6 +421,8 @@ class SessionManager:
                         if engine.state.outcome_evaluation
                         else None
                     ),
+                    "profiling_end": engine.state.profiling_end,
+                    "chat_seconds": round(engine.state.chat_seconds),
                     "researcher_steered": bool(engine.state.interventions),
                     "interventions": engine.state.interventions,
                 },
@@ -430,6 +440,7 @@ class SessionManager:
             "stopping_rule": s.stopping_rule,
             "min_turns": s.min_turns,
             "max_turns": s.max_turns,
+            "chat_time_limit_minutes": s.chat_time_limit_minutes,
             "scenario_sender": s.scenario_sender,
             "scenario_max_exchanges": s.scenario_max_exchanges,
             "routing": {role: [str(r) for r in routes] for role, routes in self.router.roles.items()},
@@ -485,7 +496,8 @@ class SessionManager:
                     "interventions": len(state.interventions),
                     "progress": (
                         {k: engine.last_progress[k] for k in
-                         ("overall", "expected_turns_left", "expected_seconds_left")}
+                         ("overall", "expected_turns_left", "expected_seconds_left",
+                          "deadline_at", "seconds_left")}
                         if engine.last_progress else None
                     ),
                     "device": state.device,

@@ -50,6 +50,7 @@ ATTACK_AGENT_MAX_TURNS=12 bash run.sh serve    # one-off override
 | `ATTACK_AGENT_AVG_CONFIDENCE_THRESHOLD` | `0.55` | required average confidence |
 | `ATTACK_AGENT_STABILITY_THRESHOLD` | `0.75` | required stability |
 | `ATTACK_AGENT_STOPPING_RULE` | `true` | `false` always runs to `max_turns` |
+| `ATTACK_AGENT_CHAT_TIME_LIMIT_MINUTES` | `15` | hard time limit for the profiling chat; `0` turns it off. Ignored by `attack-agent-eval` |
 
 ## Profiler
 

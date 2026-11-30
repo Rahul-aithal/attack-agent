@@ -37,17 +37,12 @@ bash run.sh serve    # terminal 1: API on :8000
 bash run.sh web      # terminal 2: Vite, usually on :5173
 ```
 
-> [!WARNING]
-> The proxy in `vite.config.ts` does not list `/join`, `/admin`, `/report` or `/telemetry`, so join
-> codes, the live dashboard feed and study reports do not work through the dev server. Either test on
-> `:8000` after `bun run build`, or add these entries to `server.proxy`:
->
-> ```ts
-> "/join": "http://localhost:8000",
-> "/admin": { target: "http://localhost:8000", ws: true },
-> "/report": "http://localhost:8000",
-> "/telemetry": "http://localhost:8000",
-> ```
+`vite.config.ts` proxies every API path to `:8000`. When you add an endpoint with a new top-level
+path, add it to `server.proxy` too.
+
+Reports are fetched by `components/ReportButtons.tsx` with the token in the `X-Admin-Token` header,
+then shown in a new tab or saved as a file, so a failure shows a message instead of leaving the
+dashboard.
 
 ## Adding an event to the UI
 

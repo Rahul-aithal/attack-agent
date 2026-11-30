@@ -11,7 +11,7 @@ bash run.sh test                 # same as uv run pytest
 bash run.sh test -k questionnaire
 ```
 
-77 tests passed offline on 30 November 2026. `asyncio_mode = "auto"` is set in `pyproject.toml`.
+81 tests passed offline on 30 November 2026. `asyncio_mode = "auto"` is set in `pyproject.toml`.
 
 | File | Covers |
 |---|---|

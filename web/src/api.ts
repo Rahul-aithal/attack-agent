@@ -40,10 +40,32 @@ export async function joinByCode(code: string): Promise<{ session_id: string; jo
   return await res.json();
 }
 
-/** Report links. Markdown opens in the browser; PDF is rendered only when that link is used. */
-export function reportUrl(token: string, sessionId: string | null, format: "md" | "pdf"): string {
-  const path = sessionId ? `/sessions/${sessionId}/report` : "/report";
-  return `${path}?admin_token=${encodeURIComponent(token)}${format === "pdf" ? "&format=pdf" : ""}`;
+/**
+ * Fetch a session report (or the study report when sessionId is null). The token goes in a
+ * header, not the URL, and errors come back as readable messages instead of a JSON page.
+ * PDF is rendered on the server only when asked for.
+ */
+export async function fetchReport(token: string, sessionId: string | null, format: "md" | "pdf"): Promise<Blob> {
+  const path = sessionId ? `/sessions/${encodeURIComponent(sessionId)}/report` : "/report";
+  const res = await fetch(`${base}${path}?format=${format}`, { headers: { "X-Admin-Token": token } });
+  if (!res.ok) {
+    let detail = `HTTP ${res.status}`;
+    try { detail = (await res.json()).detail ?? detail; } catch { /* not JSON */ }
+    throw new Error(res.status === 401 ? "admin token not accepted" : detail);
+  }
+  return await res.blob();
+}
+
+/** Save a blob as a file (works the same in Chrome, Safari and Firefox). */
+export function saveBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 export function participantLink(code: string): string {
@@ -62,7 +84,7 @@ export interface LiveSession {
   questionnaire_answered: number; questionnaire_submitted: boolean; questionnaire_total: number;
   interventions: number;
   device?: string | null;
-  progress?: { overall: number; expected_turns_left: number; expected_seconds_left: number } | null;
+  progress?: { overall: number; expected_turns_left: number; expected_seconds_left: number; deadline_at?: string | null; seconds_left?: number | null } | null;
 }
 
 export async function listSessions(token: string): Promise<LiveSession[]> {

@@ -72,6 +72,16 @@ complete = (turns ≥ min_turns AND traits_above ≥ min_traits_above_threshold
 `stopping_rule=false` runs to `max_turns`. The dashboard's "expected replies left" is a planning
 estimate from recent confidence gain.
 
+### Time limit (`session_engine.py`)
+
+Independently of the rule above, `chat_time_limit_minutes` (default 15, `0` = off) ends the chat.
+The engine keeps a clock that runs from the opening message to the end of profiling while the
+engine is live, saved in `AgentState.chat_seconds` so it survives checkpoints. It waits for each
+reply with `asyncio.wait_for` and the time left, so a silent participant cannot hold the session;
+a turn that finishes after the deadline gets no follow-up question. Why the chat ended is stored in
+`AgentState.profiling_end`: `stop_rule`, `max_turns`, `time_limit` or `researcher`. The evaluation
+runner sets the limit to 0, because synthetic participants make wall-clock time meaningless.
+
 ## Questionnaire
 
 `data/ipip50.py` holds the 50 public-domain IPIP items, 10 per trait, some reverse-keyed

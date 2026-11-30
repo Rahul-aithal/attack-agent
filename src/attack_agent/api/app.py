@@ -191,18 +191,25 @@ def create_app() -> FastAPI:
 
     @app.get("/sessions/{session_id}/export", dependencies=[Depends(require_admin)])
     async def export(session_id: str):
-        data = export_session(session_id)
+        await app.state.manager.wait_saved_if_finished(session_id)
+        data = await asyncio.to_thread(export_session, session_id)
         if data is None:
             raise HTTPException(status_code=404, detail="session not persisted yet")
         return data
 
     # Reports are Markdown; a PDF is only rendered when explicitly asked for (?format=pdf).
-    def _report_response(markdown: str, name: str, fmt: str):
+    async def _report_response(markdown: str, name: str, fmt: str):
         if fmt == "pdf":
             from attack_agent.reports import md_to_pdf
 
+            # PDF rendering is CPU-bound: run it off the event loop so live chats keep flowing
+            try:
+                pdf = await asyncio.to_thread(md_to_pdf, markdown, name)
+            except Exception as exc:
+                logger.exception("PDF conversion failed for {}", name)
+                raise HTTPException(status_code=500, detail=f"PDF conversion failed: {exc}") from exc
             return Response(
-                md_to_pdf(markdown, title=name),
+                pdf,
                 media_type="application/pdf",
                 headers={"Content-Disposition": f'attachment; filename="{name}.pdf"'},
             )
@@ -216,17 +223,18 @@ def create_app() -> FastAPI:
     async def session_report(session_id: str, format: str = Query(default="md")):
         from attack_agent.reports import session_report_md
 
+        await app.state.manager.wait_saved_if_finished(session_id)
         md = await asyncio.to_thread(session_report_md, session_id)
         if md is None:
             raise HTTPException(status_code=404, detail="session not saved yet (still running?)")
-        return _report_response(md, f"report_{session_id}", format)
+        return await _report_response(md, f"report_{session_id}", format)
 
     @app.get("/report", dependencies=[Depends(require_admin)])
     async def study_report(format: str = Query(default="md"), synthetic: bool = False):
         from attack_agent.reports import study_report_md
 
         md = await asyncio.to_thread(study_report_md, None, synthetic)
-        return _report_response(md, "study_report", format)
+        return await _report_response(md, "study_report", format)
 
     @app.delete("/sessions/{session_id}", dependencies=[Depends(require_admin)])
     async def delete(session_id: str):

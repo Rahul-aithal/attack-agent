@@ -37,6 +37,10 @@ class Settings(BaseSettings):
     avg_confidence_threshold: float = 0.55
     stability_threshold: float = 0.75
     stopping_rule: bool = True  # False => always run to max_turns (ablation)
+    # Hard time limit for the profiling chat, in minutes (0 = no limit). Counts from the opening
+    # message while the session is live (server downtime is not counted). When it runs out the
+    # chat ends, even mid-wait, and the session moves on to the twin and the scenario.
+    chat_time_limit_minutes: float = 15.0
 
     # ---- profiler (v2 Beta posterior) ----
     profiler_version: Literal["beta", "v1"] = "beta"

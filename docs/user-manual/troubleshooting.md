@@ -20,7 +20,8 @@ order: 6
 | No report link | session not finished | finish or abort it |
 | New session fails with 403 | public sessions disabled | set `ATTACK_AGENT_PUBLIC_SESSIONS=true` |
 | Cloud node has no key | key written only in `.env` | **export** it in the shell, see [deploy.yaml](../reference/deploy-yaml.md#api-keys) |
-| Join or live feed fails on port 5173 | Vite dev proxy gap | see [Web UI](../developer-manual/web-ui.md#development-server) |
+| **view** says the tab was blocked | pop-up blocker | allow pop-ups for the dashboard, or use **.md** |
+| Chats end sooner than expected | time limit reached | see why in the session report; raise `ATTACK_AGENT_CHAT_TIME_LIMIT_MINUTES`, or `0` for none |
 | Terminal client stops responding during the request | empty line or `/status` was entered | press Ctrl+C |
 | `monitor: token rejected` | stale token | restart the monitor with the current token |
 | Imports fail after copying the repo | broken `.venv` | `bash run.sh serve` repairs it; otherwise `rm -rf .venv && uv sync` |

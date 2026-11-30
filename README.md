@@ -205,7 +205,7 @@ The researcher dashboard then shows, live over a WebSocket:
 Reports are generated as **Markdown** from the database (so they survive restarts). A PDF is only
 rendered when you ask for one.
 
-- Per session: dashboard → **Report: Markdown · PDF** (on finished sessions), or
+- Per session: dashboard → **Report: view · .md · PDF** (on finished sessions), or
   `GET /sessions/{id}/report` (`?format=pdf` for PDF).
 - Whole study: dashboard → **Study report**, or `GET /report` (`&synthetic=true` to include
   simulated participants).
@@ -230,7 +230,9 @@ written to disk or logs, and redacted from exports.
 
 1. **Consent**: explicit opt-in before anything runs.
 2. **Profiling**: casual chat; each turn updates a Beta posterior per trait. The participant never
-   sees their live profile (it would bias them); researchers do.
+   sees their live profile (it would bias them); researchers do. The chat ends when the profile is
+   confident, at 30 replies, or after `ATTACK_AGENT_CHAT_TIME_LIMIT_MINUTES` (default 15; `0` for
+   none), whichever comes first.
 3. **Twin handoff**: the profile and the participant's own messages build a persona; the twin
    simulates the reply `ATTACK_AGENT_TWIN_SAMPLES` times (default 3), the judge classifies each,
    and the majority is the prediction (confidence = agreement). If the twin or judge model is

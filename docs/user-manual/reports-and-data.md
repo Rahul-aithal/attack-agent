@@ -10,9 +10,14 @@ order: 4
 
 Reports are generated from the database as Markdown. PDF is rendered only on request.
 
+Every report has three buttons on the dashboard: **view** opens it in a new tab, **.md**
+downloads the Markdown and **PDF** downloads a PDF (rendered on the server, which takes a moment).
+If something goes wrong, the reason appears next to the buttons; the dashboard stays open. Allow
+pop-ups for the dashboard if **view** reports that the tab was blocked.
+
 | Report | Dashboard | Contents |
 |---|---|---|
-| Session | **Report: Markdown · PDF** | summary, profile against self-report, twin and outcome, strongest evidence, memory, interventions, model calls, transcript |
+| Session | **Report: view · .md · PDF** | summary (including how long the chat ran and why it ended), profile against self-report, twin and outcome, strongest evidence, memory, interventions, model calls, transcript |
 | Study | **Study report** | session counts, match rate by principle and mode, outcomes, profiling error and correlation, model performance, session list |
 
 The study report excludes synthetic participants unless you add `synthetic=true`, and bases headline

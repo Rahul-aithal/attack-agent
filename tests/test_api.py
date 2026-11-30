@@ -238,17 +238,13 @@ def _run_full_session(c):
 def test_reports_markdown_by_default_pdf_on_request(client):
     c, _ = client
     sid = _run_full_session(c)
-    import time
-
-    for _ in range(50):  # saved by the background watcher
-        if c.get(f"/sessions/{sid}/report", headers={"X-Admin-Token": "tok"}).status_code == 200:
-            break
-        time.sleep(0.05)
+    # no retrying: right after the session ends the report waits for the save instead of a 404
     md = c.get(f"/sessions/{sid}/report", headers={"X-Admin-Token": "tok"})
     assert md.status_code == 200
     assert md.headers["content-type"].startswith("text/markdown")
     assert "# Session report" in md.text and "## Transcript" in md.text
     assert "| Device | mobile |" in md.text
+    assert "| Profiling chat time |" in md.text and "limit 15 min" in md.text
 
     study = c.get("/report", headers={"X-Admin-Token": "tok"})
     assert study.status_code == 200 and "# Study report" in study.text

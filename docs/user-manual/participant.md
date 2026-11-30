@@ -26,6 +26,8 @@ sessions).
 - Answer naturally. Messages are limited to 2000 characters.
 - The send button waits while Alex is writing.
 - You never see your personality estimate during the study.
+- The chat has a time limit (15 minutes unless the researcher changed it). When it is up, the chat
+  moves on by itself; you do not need to finish your message.
 - At some point a simulated request arrives. Depending on the study settings it comes from Alex, or
   from a separate contact shown as **Chris · IT Support**. Respond as you really would.
 

@@ -33,6 +33,7 @@ Every engine event has `type` and `session_id`.
 |---|---|---|
 | `trait_update` | `trait`, `delta` | score change |
 | `profile` | `turn`, `traits`, `stability`, `avg_confidence`, `progress` | profile snapshot |
+| `profiling_end` | `reason` (`stop_rule`, `max_turns`, `time_limit`, `researcher`), `replies`, `seconds` | the profiling chat ended |
 | `agent_plan` | `turn`, `focus`, `auto_focus`, `note`, `steered` | topic of the next reply |
 | `memory` | `turn`, `topic`, `question`, `answer` | answered question |
 | `agent_rewrite` | `turn`, `repeated`, `draft`, `fixed` | repeat guard fired |
@@ -45,6 +46,10 @@ Every engine event has `type` and `session_id`.
 > **participant also receives it**, including the researcher's note. The UI shows it to neither:
 > the participant page ignores it, and the dashboard misses its `intervention` handler.
 
+`progress.time_limit_seconds`, `seconds_left` and `deadline_at` are `null` when there is no time
+limit. `time_bound` is true when the clock, not the stop rule, is expected to end the chat; the
+expected replies and seconds are then capped by the time left.
+
 ## Examples
 
 ```json
@@ -52,7 +57,8 @@ Every engine event has `type` and `session_id`.
  "traits": {"openness": {"score": 0.5, "score_1_5": 3.0, "confidence": 0.0, "evidence_count": 0}},
  "progress": {"overall": 0.5, "max_turns": 30, "stopping_rule": true,
    "expected_turns_left": 7, "expected_seconds_left": 315, "seconds_per_turn": 45,
-   "converging": true,
+   "converging": true, "time_limit_seconds": 900, "seconds_elapsed": 52, "seconds_left": 848,
+   "deadline_at": "2026-11-30T11:14:08+00:00", "time_bound": false,
    "checks": {"turns": {"value": 1, "target": 8, "progress": 0.125},
      "traits_ready": {"value": 0, "target": 4, "progress": 0.0, "per_trait_target": 0.5},
      "confidence": {"value": 0.116, "target": 0.55, "progress": 0.21},

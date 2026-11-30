@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Progress, SessionState } from "../useSession";
 
 /** Rough, friendly duration for an *expected* time ("about 4 min"), never a precise countdown. */
@@ -71,15 +71,51 @@ function Meter({ label, check, format, hint }: { label: string; check: { value: 
  * How close the chat is to handing over to the twin: overall %, each stop condition, and an
  * expected (not measured) number of turns / minutes left.
  */
+const END_REASON: Record<string, string> = {
+  stop_rule: "the profile was confident enough",
+  max_turns: "the reply limit was reached",
+  time_limit: "the time limit ran out",
+  researcher: "you ended it",
+};
+
+/** "m:ss" */
+function clock(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** Seconds until the chat's time limit, ticking every second; null when there is no limit. */
+function useTimeLeft(p?: Pick<Progress, "deadline_at">): number | null {
+  const [now, setNow] = useState(() => Date.now());
+  const deadline = p?.deadline_at ? Date.parse(p.deadline_at) : null;
+  useEffect(() => {
+    if (deadline == null) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [deadline]);
+  return deadline == null ? null : Math.max(0, (deadline - now) / 1000);
+}
+
+/** Small "time left" badge for the session list. */
+export function TimeLeft({ p }: { p?: Pick<Progress, "deadline_at"> }) {
+  const left = useTimeLeft(p);
+  if (left == null) return null;
+  return <span className={`font-mono ${left < 120 ? "text-amber-300" : ""}`} title="chat time limit">⏱ {clock(left)}</span>;
+}
+
 export function ProfilingProgress({ s }: { s: SessionState }) {
   const p: Progress | undefined = s.progress;
+  const timeLeft = useTimeLeft(p);
   const profiling = s.phase === "profiling" || s.phase === "" || s.phase === "consent";
   if (!profiling) {
     const handedOver = ["twin_handoff", "simulation", "evaluation", "questionnaire", "debrief", "complete"].includes(s.phase);
     return (
       <div className="rounded-xl border border-emerald-800 bg-emerald-950/30 px-4 py-3 text-sm">
         {handedOver
-          ? <>Profiling finished after <b>{s.convergence.length}</b> participant replies, average confidence <b>{Math.round(s.avgConfidence * 100)}%</b>. The twin has taken over.</>
+          ? <>Profiling finished after <b>{s.profilingEnd?.replies ?? s.convergence.length}</b> participant replies
+              {s.profilingEnd?.seconds != null && <> in <b>{clock(s.profilingEnd.seconds)}</b></>}
+              {s.profilingEnd?.reason && END_REASON[s.profilingEnd.reason] && <> because {END_REASON[s.profilingEnd.reason]}</>},
+              average confidence <b>{Math.round(s.avgConfidence * 100)}%</b>. The twin has taken over.</>
           : <>Session {s.phase}.</>}
       </div>
     );
@@ -107,6 +143,12 @@ export function ProfilingProgress({ s }: { s: SessionState }) {
                 <div>expected <b>~{p.expected_turns_left}</b> more repl{p.expected_turns_left === 1 ? "y" : "ies"}</div>
                 <div className="text-xs text-slate-400">{roughTime(p.expected_seconds_left)} (≈{Math.round(p.seconds_per_turn)} s per reply)</div>
               </>}
+          {timeLeft != null && (
+            <div className={`text-xs mt-1 ${timeLeft < 120 ? "text-amber-300" : "text-slate-400"}`}>
+              time limit: <b className="font-mono">{clock(timeLeft)}</b> left of {clock(p.time_limit_seconds ?? 0)}
+              {p.time_bound && " (the clock will end the chat first)"}
+            </div>
+          )}
         </div>
       </div>
       <div className="h-3 rounded-full bg-ink overflow-hidden">
