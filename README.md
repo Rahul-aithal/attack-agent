@@ -72,8 +72,9 @@ prints the help.
 | `chat` | One session in the terminal | `scripts/run_agent.sh` |
 | `serve` | API + web UI on :8000, prints the admin token | `scripts/serve.sh` |
 | `web` | Web UI dev server (start `serve` first) | `scripts/run_web_dev.sh` |
-| `install` | **One machine:** install Ollama and pull `ATTACK_AGENT_MODEL_NAME` (default `llama3.2:3b`) | `scripts/install_ollama.sh` |
-| `node <model>...` | **Several machines:** on each model machine, expose Ollama on the network and pull its models | `scripts/node_ollama.sh` |
+| `install [node]` | Install Ollama and pull this machine's models: its `deploy.yaml` node's, else `ATTACK_AGENT_MODEL_NAME` (default `llama3.2:3b`) | `scripts/install_ollama.sh` |
+| `node <model>...` | Model machine without `deploy.yaml`: expose Ollama on the network and pull the listed models | `scripts/node_ollama.sh` |
+| `check` | Ask every routed model for a reply; stops with exit status 1 if any is not running | `scripts/check_llms.sh` |
 | `monitor --server <url> --token <token> --name <name>` | Report machine stats to the dashboard | `scripts/node_monitor.py` |
 | `eval [options]` | Synthetic-persona sessions | `attack-agent-eval` |
 | `analysis <report> [args]` | `accuracy`, `calibration`, `twin_match` or `ablations` | `analysis/` |
@@ -81,7 +82,7 @@ prints the help.
 | `lint` | Check code style | `ruff` |
 | `docs [dev\|build\|preview]` | Documentation site (preview on :4321) | `scripts/docs.sh` |
 
-`chat`, `serve`, `web` and `install` take no arguments; change their settings in `.env`.
+`chat`, `serve`, `web` and `check` take no arguments; change their settings in `.env`.
 `run.sh` needs Bash, so on Windows use Git Bash or WSL, or run the underlying command directly.
 
 ---
@@ -106,15 +107,18 @@ On each **model machine**, install Ollama, pull its models, and make it reachabl
   (admin PowerShell): `New-NetFirewallRule -DisplayName Ollama -Direction Inbound -Protocol TCP
   -LocalPort 11434 -Action Allow`; set the Wi-Fi network profile to **Private**.
 
+A model machine that has the repository and a copy of `deploy.yaml` can pull its models with
+`bash run.sh install` (it finds its node by IP address) or `bash run.sh install <node>`.
+
 Check from the server machine: `curl http://<node-ip>:11434/api/tags`.
 
 On the **server machine** (MacBook):
 
 ```bash
 uv sync && (cd web && bun install && bun run build)
-ollama pull phi4-mini
 cp .env.example .env
 cp deploy.example.yaml deploy.yaml           # set the node IPs
+bash run.sh install mac                      # pulls this node's models (phi4-mini)
 bash run.sh serve                            # prints the admin token
 ```
 

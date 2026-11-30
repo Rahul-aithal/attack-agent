@@ -11,6 +11,7 @@ order: 6
 | "Token not accepted" | token changed on restart | copy it again, or set `ATTACK_AGENT_ADMIN_TOKEN` |
 | `/` returns JSON saying the web UI is not built | `web/dist` missing | restart with `bash run.sh serve`, which builds it, from the repo root |
 | Node `down` | Ollama not running or not reachable | `curl http://<ip>:11434/api/tags`; check `OLLAMA_HOST`, firewall, IP |
+| unsure which model is broken | | `bash run.sh check` on the server |
 | `model missing` | model not pulled on that node | `ollama pull <model>` there |
 | Alex repeats stock lines such as "I lost my train of thought" | every route for `agent` failed | check **Model activity** for errors |
 | "Not a real prediction" | twin or judge failed, or twin disabled | check those nodes; these sessions are unscored |

@@ -33,10 +33,10 @@ cd attack-agent
 bash run.sh install    # installs Ollama if missing and pulls llama3.2:3b
 ```
 
-`install` is for **one machine**: with no `deploy.yaml`, every role (chat, extraction, twin, judge)
-uses this single model. It pulls `ATTACK_AGENT_MODEL_NAME` from the shell or `.env`
-(default `llama3.2:3b`), so set that first if you want a different model. For separate models on
-several laptops, skip `install` and follow [Multi-machine deployment](user-manual/multi-machine.md).
+With no `deploy.yaml`, every role (chat, extraction, twin, judge) uses one model, and `install`
+pulls `ATTACK_AGENT_MODEL_NAME` from the shell or `.env` (default `llama3.2:3b`), so set that first
+if you want a different model. With a `deploy.yaml`, it pulls the models of this machine's node
+instead: see [Multi-machine deployment](user-manual/multi-machine.md).
 
 ## 2. Check the code works (no model needed)
 
