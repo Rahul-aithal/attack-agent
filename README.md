@@ -13,6 +13,9 @@ truth for measuring profiling accuracy.
 > safety filter rejects and regenerates any message that tries. Every session has a consent step
 > and a debrief; data stays on the study's own machines.
 
+**Full documentation** (getting started, user manual, developer manual, API reference) is in
+[`docs/`](docs/src/content/docs/getting-started.md) and builds as an Astro Starlight site: see [`docs/README.md`](docs/README.md).
+
 ---
 
 ## What's in the box

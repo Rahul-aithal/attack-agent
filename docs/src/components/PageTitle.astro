@@ -1,0 +1,46 @@
+---
+import Default from "@astrojs/starlight/components/PageTitle.astro";
+import { mdPath } from "../markdown";
+
+const { entry } = Astro.locals.starlightRoute;
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const href = entry.id !== "404" && entry.filePath?.includes("content/docs/") ? `${base}/${mdPath(entry as any)}` : null;
+---
+
+<div class="page-title">
+  <Default><slot /></Default>
+  {href && (
+    <button type="button" class="copy-page" data-md={href} title="Copy page as Markdown" aria-label="Copy page as Markdown">
+      <svg class="icon-copy" viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="9" y="9" width="12" height="12" rx="2" />
+        <path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" />
+      </svg>
+      <svg class="icon-done" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5 9.5 18 20 6.5" /></svg>
+      <span class="sr-only" aria-live="polite"></span>
+    </button>
+  )}
+</div>
+
+<script>
+  for (const button of document.querySelectorAll<HTMLButtonElement>(".copy-page")) {
+    const status = button.querySelector("span")!;
+    button.addEventListener("click", async () => {
+      const url = button.dataset.md!;
+      try {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`${response.status}`);
+        await navigator.clipboard.writeText(await response.text());
+        button.classList.add("copied");
+        status.textContent = "Copied";
+      } catch {
+        // no clipboard access (e.g. plain http on another machine): show the Markdown instead
+        location.assign(url);
+        return;
+      }
+      setTimeout(() => {
+        button.classList.remove("copied");
+        status.textContent = "";
+      }, 2000);
+    });
+  }
+</script>
