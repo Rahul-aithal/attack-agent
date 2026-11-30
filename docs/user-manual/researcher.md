@@ -1,0 +1,123 @@
+---
+title: Researcher guide
+description: Creating, watching and steering sessions
+order: 2
+---
+
+# Researcher guide
+
+## Sign in
+
+Open `http://<server>:8000/?view=researcher` and paste the **admin token** printed in the server
+terminal. The browser remembers it. Set `ATTACK_AGENT_ADMIN_TOKEN` in `.env` to keep it stable
+across restarts.
+
+## Pre-session checklist
+
+Before each session, check that:
+
+- **Node status** shows every node `up`, with no `model missing`.
+- each laptop appears under **Machines** (optional, see [monitoring](multi-machine.md#monitoring)).
+- there is no leftover `outputs/twin_prediction.txt` (it overrides the twin in *every* session).
+- `.env` has the intended turn limits, selection mode and scenario sender.
+- ethics approval and the consent procedure are in place.
+
+## Home screen
+
+| Area | Purpose |
+|---|---|
+| **+ New session** | creates a session and shows its join code and link |
+| **Study report** | Markdown or PDF summary of all saved sessions |
+| **Live now** | sessions in server memory: phase, replies, progress to the twin, questionnaire count, online state |
+| **Previous sessions** | everything, including after restarts; filter by all / resumable / complete |
+| **Node status** | health of each model node and any missing models |
+| **Machines** and **Model activity** | live laptop load and model calls |
+| **More** | full machine stats, per-model totals, routing and BYOK, experiments |
+
+> [!WARNING]
+> **+ New session** uses the public session endpoint. If `ATTACK_AGENT_PUBLIC_SESSIONS=false`, it
+> fails for researchers too.
+
+## Running a session
+
+1. Click **+ New session** and give the participant the code or the link.
+2. Wait for **participant online**. The session starts when the participant connects; watching it
+   from the dashboard does not start it.
+3. Watch the live screen:
+
+| Panel | Shows |
+|---|---|
+| Stepper and activity bar | current phase and which model role is working |
+| Live conversation | transcript; `A` agent, `P` participant, `SCN` scenario |
+| Progress to the twin | each stop condition and an *estimate* of replies and time left |
+| Twin prediction vs real outcome | prediction, agreement, every simulated reply, then MATCH or MISS |
+| Big Five (live) | radar of inferred scores; self-report is overlaid after the questionnaire |
+| Topic coverage and steering | confidence per trait and the optional controls |
+| Question and answer memory | what Alex asked and what was answered |
+| More | score history, evidence, decision trace, routing, machines |
+
+## When does profiling end?
+
+All four must hold, **or** the maximum is reached:
+
+| Condition | Default |
+|---|---|
+| Replies | at least 8 |
+| Traits with confidence ≥ 0.5 | at least 4 of 5 |
+| Average confidence | at least 0.55 |
+| Profile stability | at least 0.75 |
+| Hard limit | 30 replies |
+
+## Steering (optional)
+
+Available only during the profiling chat.
+
+- **ask next** aims the next reply at one trait.
+- **One-off instruction** adds guidance to the next reply only (up to 300 characters).
+- **End chat → twin** finishes profiling immediately.
+
+> [!IMPORTANT]
+> Every intervention is stored with the session and marks it as *steered*. The study report leaves
+> steered sessions out of its headline figures. Do not steer sessions you intend to count.
+>
+> The note is currently also sent to the participant's browser (not shown on screen, but visible in
+> developer tools). Do not write anything in it that the participant must not see.
+
+## Reading the prediction
+
+- **Agreement** is the share of twin simulations (3 by default) that produced the winning outcome.
+- A red **not a real prediction** badge means the twin or judge was unavailable. The session gets
+  no MATCH/MISS score.
+- **Outcome judged by keyword rules** means the judge model failed for the real reply. Check that
+  outcome by hand.
+
+## Previous sessions and resuming
+
+| Status | Meaning |
+|---|---|
+| `live` | running now |
+| `complete` | finished |
+| `aborted` | participant left (`quit`) or timed out (`timeout`) |
+| `interrupted` | the server stopped while it was running |
+
+**Open** shows a session. **Resume** makes an aborted or interrupted one live again; the
+participant rejoins with the same code. A participant who only timed out can rejoin without your
+help. **report** appears once a session has been saved to the database, which happens when it
+completes or aborts.
+
+## Routing and BYOK from the dashboard
+
+Under **More → Routing & BYOK**:
+
+1. **Add node**: name, kind, optional URL and API key. The key stays in server memory.
+2. **Apply routing**: pick a role and list `node/model` routes in priority order.
+
+Adding a node does **not** route anything to it; do step 2 as well. Changes are lost on restart.
+Check spelling: routes naming an unknown node are silently dropped, which can leave a role with no
+route at all.
+
+## Experiments
+
+An experiment is a named tag held in memory. The dashboard can create one, but sessions created
+from the dashboard are **not** attached to it. To tag a live session, create it through the API with
+`experiment_id` (see [`POST /sessions`](../api/rest.md#post-sessions)).

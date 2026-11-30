@@ -23,6 +23,7 @@ Research and development
   analysis <report> [args]  accuracy | calibration | twin_match | ablations
   test [pytest args]        Run the tests
   lint                      Run ruff
+  docs [dev|build|preview]  Documentation site (default: dev, on :4321)
 
   help                      Show this message
 EOF
@@ -62,6 +63,13 @@ case "$cmd" in
         ;;
     test)    exec uv run pytest "$@" ;;
     lint)    no_args "$cmd" $#; exec uv run ruff check src tests analysis scripts ;;
+    docs)
+        [ $# -le 1 ] || die "'docs' takes at most one argument: dev, build or preview"
+        case "${1:-dev}" in
+            dev|build|preview) exec bash scripts/docs.sh "${1:-dev}" ;;
+            *) die "'docs' takes dev, build or preview" ;;
+        esac
+        ;;
     help|-h|--help) usage ;;
     *)       die "unknown command '$cmd'" ;;
 esac

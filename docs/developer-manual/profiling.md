@@ -1,0 +1,79 @@
+---
+title: Conversation and profiling
+description: Conversation, signal extraction, trait maths and stop rule
+order: 4
+---
+
+# Conversation and profiling
+
+## Conversation (`engine/conversation.py`)
+
+"Alex" is a friendly newcomer. The prompt asks for one open, situational question per reply and bans
+mentioning the study and asking about sensitive or identifying topics. These bans are prompt
+instructions, not an enforced filter.
+
+| Behaviour | Rule |
+|---|---|
+| Topic planning | none after the first reply; then stay on a trait for up to 2 replies while its confidence is below 0.55, else move to the least-covered trait |
+| Angles | `TRAIT_ANGLES`: example angles per trait, each suggested once |
+| Length | 1–3 sentences; under 30 words on phones |
+| History | last 10 messages plus up to 20 memory entries |
+| Repeat guard | question similarity ≥ 0.5 triggers one regeneration |
+| Emojis | removed unless the participant uses them |
+| Total failure | rotating stock replies |
+
+## Signal extraction (`engine/signal_extractor.py`)
+
+The `extractor` role returns, per message:
+
+```json
+{"signals": [{"trait": "conscientiousness", "signal": "plans ahead", "direction": "high",
+              "evidence_strength": 0.7, "interpretation": "mentions planning"}],
+ "tone": "friendly", "engagement": 0.6, "resistance": []}
+```
+
+Signals weaker than `min_evidence_strength` (0.4) are dropped. If no usable JSON comes back, or
+`extractor_mode=keyword`, a keyword heuristic is used: a trait and direction need at least 2 keyword
+hits, with strength `min(0.7, 0.45 + 0.1 × hits)`. Matching is by substring, so short keywords such
+as `no` and `we` also match inside other words.
+
+## Profiler (`engine/profiler.py`)
+
+Each trait has a score from 0 to 1 (`score_1_5 = score × 4 + 1`).
+
+**Beta (default).** With weight `w = beta_evidence_weight (1.5) × strength`:
+
+```text
+high evidence: alpha += w        low evidence: beta += w
+score      = alpha / (alpha + beta)          # starts at 1 / (1 + 1) = 0.5
+mass       = total weight, H and L = high and low weight
+count      = 1 − exp(−v1_confidence_rate × mass)
+agreement  = 1 − (1 − |H − L| / mass) × beta_contradiction_penalty × 2   (clamped to 0..1)
+confidence = min(max_confidence, count × agreement)
+```
+
+So contradicting evidence lowers confidence.
+
+**v1 (ablation).** `score` moves towards 1 or 0 by `strength × v1_step` of the remaining distance;
+`confidence = 1 − exp(−v1_confidence_rate × evidence_count)`.
+
+**Stability.** For each trait with evidence, `max(0, 1 − std(last 4 scores) × 5)`, or 0.5 with
+fewer than two scores; profile stability is the average.
+
+## Stop rule (`engine/validator.py`)
+
+```text
+complete = (turns ≥ min_turns AND traits_above ≥ min_traits_above_threshold
+            AND avg_confidence ≥ avg_confidence_threshold
+            AND stability ≥ stability_threshold)
+           OR turns ≥ max_turns
+```
+
+`stopping_rule=false` runs to `max_turns`. The dashboard's "expected replies left" is a planning
+estimate from recent confidence gain.
+
+## Questionnaire
+
+`data/ipip50.py` holds the 50 public-domain IPIP items, 10 per trait, some reverse-keyed
+(`6 − raw`). A trait score is the mean of answered items. The API does not expose the keying. Note
+that `neuroticism` is keyed so that higher means more neurotic.

@@ -1,0 +1,72 @@
+---
+title: Events
+description: Every session event and its fields
+order: 3
+---
+
+# Events
+
+Every engine event has `type` and `session_id`.
+
+## Sent to everyone
+
+| `type` | Fields | Meaning |
+|---|---|---|
+| `phase_change` | `phase` | new [phase](../user-manual/index.md#session-phases) |
+| `agent_token` | `token` | streaming fragment of a reply |
+| `agent_message` | `text` | final reply; replaces the streamed text |
+| `participant_message` | `text` | echo of accepted input |
+| `await_message` | `context`: `profiling` or `scenario` | input expected |
+| `scenario_message` | `message`, `principle`, `reason`, `from_agent`, `exchange`, `max_exchanges`; on replay only `message`, `resumed` | the simulated request |
+| `outcome` | `real_outcome`, `twin_outcome`, `match_flag`, `principle`, `rationale`, `judged_by` | evaluation |
+| `await_questionnaire` | `items`, `scale` | questionnaire expected |
+| `questionnaire_result` | `answered`, `complete`, `self_report_1_5`, `comparison` | scores |
+| `debrief` | `message` | debrief text |
+| `complete` | `match_flag` | finished |
+| `aborted` | `reason` on replay only | ended early |
+| `resumed` | `phase` | history replay finished |
+| `error` | `message` | session failed |
+
+## Researcher only
+
+| `type` | Fields | Meaning |
+|---|---|---|
+| `trait_update` | `trait`, `delta` | score change |
+| `profile` | `turn`, `traits`, `stability`, `avg_confidence`, `progress` | profile snapshot |
+| `agent_plan` | `turn`, `focus`, `auto_focus`, `note`, `steered` | topic of the next reply |
+| `memory` | `turn`, `topic`, `question`, `answer` | answered question |
+| `agent_rewrite` | `turn`, `repeated`, `draft`, `fixed` | repeat guard fired |
+| `twin_prediction` | `predicted_outcome`, `confidence`, `principles`, `reasoning`, `source`, `samples` | prediction |
+| `intervention` | `turn`, `phase`, `at`, `focus`, `note`; see note | researcher action |
+
+> [!WARNING]
+> A live intervention does **not** arrive as `intervention`. The stored entry overwrites `type`, so
+> it arrives as `steer` or `finish_profiling`. Because the filter looks for `intervention`, the
+> **participant also receives it**, including the researcher's note. The UI shows it to neither:
+> the participant page ignores it, and the dashboard misses its `intervention` handler.
+
+## Examples
+
+```json
+{"type": "profile", "session_id": "sess_…", "turn": 1, "stability": 0.5, "avg_confidence": 0.116,
+ "traits": {"openness": {"score": 0.5, "score_1_5": 3.0, "confidence": 0.0, "evidence_count": 0}},
+ "progress": {"overall": 0.5, "max_turns": 30, "stopping_rule": true,
+   "expected_turns_left": 7, "expected_seconds_left": 315, "seconds_per_turn": 45,
+   "converging": true,
+   "checks": {"turns": {"value": 1, "target": 8, "progress": 0.125},
+     "traits_ready": {"value": 0, "target": 4, "progress": 0.0, "per_trait_target": 0.5},
+     "confidence": {"value": 0.116, "target": 0.55, "progress": 0.21},
+     "stability": {"value": 0.5, "target": 0.75, "progress": 0.667}}}}
+```
+
+```json
+{"type": "scenario_message", "session_id": "sess_…", "message": "By the way, …",
+ "principle": "authority", "reason": "literature_map: …", "from_agent": true,
+ "exchange": 1, "max_exchanges": 2}
+```
+
+```json
+{"type": "questionnaire_result", "session_id": "sess_…", "answered": 50, "complete": true,
+ "self_report_1_5": {"openness": 3.4},
+ "comparison": {"mae": 0.129, "per_trait": {"openness": {"inferred": 0.5, "self_report": 0.6, "error": -0.1}}}}
+```

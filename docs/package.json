@@ -3,18 +3,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "astro dev",
-    "build": "astro build",
-    "preview": "astro preview"
+    "dev": "vitepress dev --port 4321",
+    "build": "vitepress build",
+    "preview": "vitepress preview --port 4321"
   },
-  "dependencies": {
-    "@astrojs/markdown-remark": "^7.3.10",
-    "@astrojs/starlight": "0.43.2",
-    "astro": "7.4.13",
-    "astro-mermaid": "2.2.0",
-    "mermaid": "^12.3.0",
-    "sharp": "^0.35.5",
-    "starlight-github-alerts": "0.5.0",
-    "starlight-links-validator": "0.27.1"
+  "devDependencies": {
+    "github-slugger": "2.0.0",
+    "gray-matter": "4.0.3",
+    "mermaid": "12.4.0",
+    "vitepress": "1.6.4",
+    "vue": "3.5.46"
   }
 }

@@ -28,7 +28,7 @@ web/dist/
 *.tsbuildinfo
 web/vite.config.d.ts
 
-# Docs site (Astro)
+# Docs site (VitePress)
 docs/node_modules/
-docs/dist/
-docs/.astro/
+docs/.vitepress/dist/
+docs/.vitepress/cache/

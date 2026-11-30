@@ -12,13 +12,14 @@ compared with the real outcome.
 
 | Task | Command |
 |---|---|
+| List every command | `bash run.sh help` |
 | Install | `uv sync` and `(cd web && bun install)` |
-| Test (offline, no models) | `uv run pytest` |
-| Lint | `uv run ruff check src tests analysis scripts` |
+| Test (offline, no models) | `bash run.sh test` |
+| Lint | `bash run.sh lint` |
 | Type check | `uv run mypy src` (has existing errors; add none) |
-| Run the app | `bash scripts/serve.sh` (needs Ollama) |
+| Run the app | `bash run.sh serve` (needs Ollama) |
 | Build web UI | `(cd web && bun run build)` |
-| Build docs (fails on broken links) | `(cd docs && bun install && bun run build)` |
+| Build docs (fails on broken links) | `bash run.sh docs build` |
 
 ## Layout
 
@@ -43,11 +44,11 @@ compared with the real outcome.
 
 ## Documentation
 
-Markdown in `docs/src/content/docs/`:
+Markdown in `docs/` (VitePress site; conventions in `docs/README.md`):
 
-- [Architecture](docs/src/content/docs/developer-manual/index.md)
-- [Session engine](docs/src/content/docs/developer-manual/session-engine.md)
-- [HTTP API](docs/src/content/docs/api/rest.md), [WebSockets](docs/src/content/docs/api/websockets.md),
-  [events](docs/src/content/docs/api/events.md)
-- [Configuration](docs/src/content/docs/reference/configuration.md)
-- [Known issues](docs/src/content/docs/developer-manual/known-issues.md): read before changing code
+- [Architecture](docs/developer-manual/index.md)
+- [Session engine](docs/developer-manual/session-engine.md)
+- [HTTP API](docs/api/rest.md), [WebSockets](docs/api/websockets.md),
+  [events](docs/api/events.md)
+- [Configuration](docs/reference/configuration.md)
+- [Known issues](docs/developer-manual/known-issues.md): read before changing code

@@ -14,7 +14,8 @@ truth for measuring profiling accuracy.
 > and a debrief; data stays on the study's own machines.
 
 **Full documentation** (getting started, user manual, developer manual, API reference) is in
-[`docs/`](docs/src/content/docs/getting-started.md) and builds as an Astro Starlight site: see [`docs/README.md`](docs/README.md).
+[`docs/`](docs/getting-started.md) and builds as a VitePress site with `bash run.sh docs`: see
+[`docs/README.md`](docs/README.md).
 
 ---
 
@@ -78,6 +79,7 @@ prints the help.
 | `analysis <report> [args]` | `accuracy`, `calibration`, `twin_match` or `ablations` | `analysis/` |
 | `test [pytest args]` | Run the tests | `pytest` |
 | `lint` | Check code style | `ruff` |
+| `docs [dev\|build\|preview]` | Documentation site (preview on :4321) | `scripts/docs.sh` |
 
 `chat`, `serve`, `web` and `install` take no arguments; change their settings in `.env`.
 `run.sh` needs Bash, so on Windows use Git Bash or WSL, or run the underlying command directly.
@@ -116,7 +118,7 @@ cp deploy.example.yaml deploy.yaml           # set the node IPs
 bash run.sh serve                            # prints the admin token
 ```
 
-**Updating:** `git pull` then `bash scripts/serve.sh` — that's all. The script syncs
+**Updating:** `git pull` then `bash run.sh serve` — that's all. It syncs
 dependencies, repairs a broken `.venv` by itself, always runs the code in `src/`, and rebuilds the
 web UI when it changed. (On macOS, keep the repo outside an iCloud-synced `Documents`/`Desktop`
 folder; iCloud can flag or offload files inside `.venv`.)
@@ -279,6 +281,7 @@ bash run.sh analysis ablations --key profiler_version
 uv sync
 bash run.sh test        # fully offline (fake model provider)
 bash run.sh lint
+bash run.sh docs build  # documentation site; fails on broken links
 cd web && bun install && bun run build
 ```
 
