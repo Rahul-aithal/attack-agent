@@ -1,4 +1,4 @@
-"""Experiment 2 — ablations: compare profiling accuracy across configuration variants recorded in
+"""Experiment 2, ablations: compare profiling accuracy across configuration variants recorded in
 each session's config_snapshot (profiler version, extractor mode, stopping rule, selection mode).
 
 Group sessions by a chosen config key and report overall MAE and twin match rate per group, so

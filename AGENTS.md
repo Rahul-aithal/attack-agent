@@ -4,7 +4,7 @@ Guidance for AI coding agents working in this repository.
 
 ## Project
 
-Defensive, consent-based research prototype (Final Year Project). A chat agent estimates Big Five
+Defensive, consent-based research prototype. A chat agent estimates Big Five
 traits, a digital twin predicts the reaction to a harmless simulated request, and the prediction is
 compared with the real outcome.
 

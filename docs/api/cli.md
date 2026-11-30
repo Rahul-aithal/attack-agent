@@ -20,8 +20,8 @@ those directly.
 | `chat` | one session in the terminal | `scripts/run_agent.sh` → [`attack-agent`](#attack-agent) |
 | `serve` | API and web UI on :8000; prints the admin token | `scripts/serve.sh` → [`attack-agent-serve`](#attack-agent-serve) |
 | `web` | web UI development server (start `serve` first) | `scripts/run_web_dev.sh` |
-| `install` | install Ollama and pull `llama3.2:3b` | `scripts/install_ollama.sh` |
-| `node <model>...` | model machine: expose Ollama on the network and pull the models | `scripts/node_ollama.sh` |
+| `install` | **one machine only**: install Ollama and pull `ATTACK_AGENT_MODEL_NAME` (default `llama3.2:3b`) | `scripts/install_ollama.sh` |
+| `node <model>...` | **several machines**: on each model machine, expose Ollama on the network and pull its models | `scripts/node_ollama.sh` |
 | `monitor --server <url> --token <token> --name <name>` | report this machine's stats to the dashboard | `scripts/node_monitor.py`, [options](../user-manual/multi-machine.md#monitoring) |
 | `eval [options]` | synthetic-persona sessions | [`attack-agent-eval`](#attack-agent-eval) |
 | `analysis <report> [args]` | `accuracy`, `calibration`, `twin_match` or `ablations` | [`analysis/`](#analysis) |
@@ -87,10 +87,10 @@ These are what `run.sh` calls.
 | Script | Purpose |
 |---|---|
 | `scripts/serve.sh` | prepare the environment, build the UI if stale, start the server |
-| `scripts/run_agent.sh` | prepare, then run the terminal client |
+| `scripts/run_agent.sh` | prepare (as `serve.sh` does), then run the terminal client `attack-agent` |
 | `scripts/_prepare.sh` | shared setup, sourced by the two above |
 | `scripts/run_web_dev.sh` | Vite development server |
-| `scripts/install_ollama.sh` | install Ollama and pull `llama3.2:3b` |
+| `scripts/install_ollama.sh` | install and start Ollama, pull `ATTACK_AGENT_MODEL_NAME` (shell, then `.env`, default `llama3.2:3b`); warns if `deploy.yaml` exists |
 | `scripts/node_ollama.sh MODEL…` | bind Ollama to the network and pull models |
 | `scripts/node_monitor.py` | report machine stats; [options](../user-manual/multi-machine.md#monitoring) |
 | `scripts/docs.sh [dev\|build\|preview]` | install the docs' dependencies and run VitePress |

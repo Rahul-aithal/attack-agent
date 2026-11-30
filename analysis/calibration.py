@@ -1,4 +1,4 @@
-"""Experiment 3 — calibration: does higher confidence mean lower error?
+"""Experiment 3, calibration: does higher confidence mean lower error?
 
 Bins every (inferred, ground-truth) trait estimate by the agent's reported confidence and reports
 mean absolute error per bin. A well-calibrated profiler shows error falling as confidence rises.

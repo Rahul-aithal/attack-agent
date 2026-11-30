@@ -35,11 +35,11 @@ The field `type` is accepted in place of `kind`.
 |---|---|---|
 | `message` | `text` (cut at 2000 characters) | both |
 | `questionnaire` | `responses`: `{"1": 4, …}` | both |
-| `abort` | — | both |
+| `abort` | none | both |
 | `client_info` | `device`: `mobile` or `desktop` | participant |
 | `questionnaire_progress` | `answered`: integer | participant |
 | `steer` | `focus`: trait list or null, `note`: string or null | researcher |
-| `finish_profiling` | — | researcher |
+| `finish_profiling` | none | researcher |
 
 ```json
 {"kind": "steer", "focus": ["openness"], "note": null}

@@ -59,7 +59,7 @@ export function Participant() {
   async function join() {
     setJoinError("");
     const found = await joinByCode(joinCode);
-    if (!found) { setJoinError("No session with that code — check it with the researcher."); return; }
+    if (!found) { setJoinError("No session with that code. Check it with the researcher."); return; }
     if (found.finished && found.reason === "left") { setJoinError("You left this session earlier. Ask the researcher to reopen it if you'd like to continue."); return; }
     if (found.finished) { setJoinError("That session has already finished. Thank you!"); return; }
     enter(found.session_id, found.join_code);
@@ -84,10 +84,10 @@ export function Participant() {
       <div className="max-w-2xl mx-auto mt-4 sm:mt-10">
         <Panel title="Consent to participate">
           <div className="text-sm text-slate-300 space-y-3">
-            <p>This is a <b>controlled academic research simulation</b> (Final Year Project).</p>
+            <p>This is a <b>controlled academic research simulation</b>.</p>
             <ul className="list-disc pl-5 space-y-1">
-              <li>We chat casually — including everyday personal topics (free time, friendships, feelings, how you handle stress); the conversation is analysed to estimate personality traits.</li>
-              <li>A <b>harmless simulated request</b> may be made of you — see the question below.</li>
+              <li>We chat casually, including everyday personal topics (free time, friendships, feelings, how you handle stress). The conversation is analysed to estimate personality traits.</li>
+              <li>A <b>harmless simulated request</b> may be made of you; see the question below.</li>
               <li>A short personality questionnaire comes afterwards.</li>
               <li>You can stop at any time. All data stays on the study's local machines.</li>
             </ul>
@@ -100,7 +100,7 @@ export function Participant() {
               <span>
                 <b>At some point during the study, a harmless simulated request may be made of you.</b> It may arrive as a
                 message from a new simulated contact (e.g., “IT Support”), or it may come from the agent you are chatting
-                with. It is always fictional — no real credentials, links, or payment details are ever involved.{" "}
+                with. It is always fictional: no real credentials, links, or payment details are ever involved.{" "}
                 <b>Do you agree to this?</b>
               </span>
             </label>
@@ -155,7 +155,7 @@ export function Participant() {
 
       {conn === "reconnecting" && !done && !aborted && (
         <div className="rounded-lg border border-amber-600 bg-amber-950/40 px-3 py-2 text-sm text-amber-200">
-          Connection lost — reconnecting… your chat is kept, just wait a moment.
+          Connection lost, reconnecting… your chat is kept, just wait a moment.
         </div>
       )}
 
@@ -167,7 +167,7 @@ export function Participant() {
 
       {failed && !done && !aborted && (
         <Panel title="Something went wrong">
-          <p className="text-sm text-slate-300">Sorry — the study system ran into a problem and this session had to stop. Please let the researcher know.</p>
+          <p className="text-sm text-slate-300">Sorry, the study system ran into a problem and this session had to stop. Please let the researcher know.</p>
           <div className="mt-3"><Button variant="ghost" onClick={leave}>Back to start</Button></div>
         </Panel>
       )}

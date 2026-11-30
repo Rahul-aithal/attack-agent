@@ -25,10 +25,10 @@ function activity(s: SessionState): { text: string; busy: boolean; who?: string 
     case "twin_handoff":
       return s.twin
         ? { text: `twin predicted: ${s.twin.predicted_outcome}`, busy: false }
-        : { text: "twin is running — drafting scenario and predicting the outcome", busy: true, who: "agent → twin" };
+        : { text: "twin is running: drafting scenario and predicting the outcome", busy: true, who: "agent → twin" };
     case "simulation":
       return s.awaiting === "scenario"
-        ? { text: "scenario sent — waiting for participant's response", busy: false }
+        ? { text: "scenario sent, waiting for participant's response", busy: false }
         : { text: "sending scenario message", busy: true, who: "agent" };
     case "evaluation":
       return { text: "judging the real outcome", busy: true, who: "judge" };
@@ -255,7 +255,7 @@ export function Researcher() {
           <div className="flex-1 min-w-0">
             <label className="text-xs text-slate-400">Admin token</label>
             <Input value={token} onChange={(e) => setToken(e.target.value)} placeholder="printed in the server terminal at startup" className="mt-1" />
-            {feed.denied && <div className="text-xs text-rose-400 mt-1">Token not accepted — copy it again from the server terminal (it changes on restart unless fixed in .env).</div>}
+            {feed.denied && <div className="text-xs text-rose-400 mt-1">Token not accepted. Copy it again from the server terminal (it changes on restart unless fixed in .env).</div>}
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <span className={`text-xs ${feed.conn === "open" ? "text-emerald-400" : "text-slate-500"}`}>{feed.conn === "open" ? "● live" : token ? "○ connecting…" : ""}</span>
@@ -316,7 +316,7 @@ export function Researcher() {
         </div>
         <PhaseStepper phase={waiting ? "" : state.phase} waiting={waiting} />
         {waiting
-          ? <div className="text-sm text-slate-400">Waiting for the participant to join — the session starts when they connect.</div>
+          ? <div className="text-sm text-slate-400">Waiting for the participant to join. The session starts when they connect.</div>
           : <ActivityBar s={state} />}
       </div>
 
@@ -427,7 +427,7 @@ function TwinPanel({ s }: { s: SessionState }) {
                 {s.twin.samples.map((x, i) => (
                   <div key={i} className="border-l-2 border-line pl-2">
                     <div className="text-slate-200 whitespace-pre-wrap">“{x.reply}”</div>
-                    <div className="text-slate-500">→ {x.outcome} ({x.confidence}){x.judged_by !== "model" && " · keyword rules"} — {x.reasoning}</div>
+                    <div className="text-slate-500">→ {x.outcome} ({x.confidence}){x.judged_by !== "model" && " · keyword rules"}: {x.reasoning}</div>
                   </div>
                 ))}
               </div>
@@ -436,7 +436,7 @@ function TwinPanel({ s }: { s: SessionState }) {
         </div>
       ) : s.phase === "twin_handoff"
         ? <div className="text-sm text-amber-300 flex items-center gap-2"><span className="w-3 h-3 rounded-full border-2 border-amber-400 border-t-transparent animate-spin" />twin is running…</div>
-        : <div className="text-sm text-slate-500">Starts when profiling finishes — see “Progress to the twin” above.</div>}
+        : <div className="text-sm text-slate-500">Starts when profiling finishes; see “Progress to the twin” above.</div>}
     </Panel>
   );
 }

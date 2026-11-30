@@ -5,7 +5,7 @@ description: What the project is and where to start
 
 # Attack Agent Documentation
 
-A **defensive, consent-based research prototype** (Final Year Project). A conversational agent
+A **defensive, consent-based research prototype**. A conversational agent
 estimates a consenting participant's **Big Five** personality traits from casual chat, a **digital
 twin** predicts how that person will react to a **harmless simulated request**, and the prediction is
 compared with what really happens. A personality questionnaire taken afterwards gives the ground

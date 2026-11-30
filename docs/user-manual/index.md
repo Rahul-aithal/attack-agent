@@ -32,7 +32,7 @@ There are two kinds of user.
 | `evaluation` | the real reply is judged and compared with the prediction | Judge |
 | `questionnaire` | IPIP-50 self-report | Questionnaire |
 | `debrief`, `complete` | participant is told what happened | Done |
-| `aborted` | participant left or timed out | — |
+| `aborted` | participant left or timed out | none |
 
 ## Outcomes
 

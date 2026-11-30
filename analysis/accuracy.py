@@ -1,4 +1,4 @@
-"""Experiment 1 — profiling accuracy: Pearson r and MAE per trait, inferred vs ground truth.
+"""Experiment 1, profiling accuracy: Pearson r and MAE per trait, inferred vs ground truth.
 
 Ground truth is the persona's known traits (synthetic runs) or the self-report questionnaire.
 Prints a per-trait table and writes outputs/analysis/accuracy.csv.

@@ -15,7 +15,7 @@ function Bar({ label, pct, detail }: { label: string; pct: number | null | undef
     <div className="text-xs">
       <div className="flex justify-between text-slate-400">
         <span>{label}</span>
-        <span className="font-mono">{v == null ? "—" : `${v.toFixed(0)}%`}{detail ? ` · ${detail}` : ""}</span>
+        <span className="font-mono">{v == null ? "-" : `${v.toFixed(0)}%`}{detail ? ` · ${detail}` : ""}</span>
       </div>
       <div className="h-1.5 rounded bg-ink mt-0.5 overflow-hidden">
         <div className={`h-full ${color} transition-all`} style={{ width: `${v ?? 0}%` }} />
@@ -24,7 +24,7 @@ function Bar({ label, pct, detail }: { label: string; pct: number | null | undef
   );
 }
 
-const gb = (mb?: number | null) => (mb == null ? "—" : `${(mb / 1024).toFixed(1)} GB`);
+const gb = (mb?: number | null) => (mb == null ? "-" : `${(mb / 1024).toFixed(1)} GB`);
 const secs = (ms: number) => (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`);
 
 export function MachinesPanel({ machines }: { machines: any[] }) {

@@ -32,6 +32,11 @@ flowchart LR
   S --> O3[gpubox Ollama: gemma3:4b]
 ```
 
+> [!NOTE]
+> `bash run.sh install` is for the single-machine setup and pulls one model for every role. Here
+> each machine pulls only its own models, with `bash run.sh node <model>...` or `ollama pull`, and
+> `deploy.yaml` on the server decides which role uses which.
+
 ## 1. Prepare each model machine
 
 Install Ollama, pull the models, and let it listen on the network.

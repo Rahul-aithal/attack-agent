@@ -110,7 +110,7 @@ export function useSession() {
           break;
         }
         case "scenario_message":
-          // from_agent: delivered by the chat assistant itself — renders as its own next message,
+          // from_agent: delivered by the chat assistant itself; renders as its own next message,
           // so only the separate-contact variant keeps the "scenario" presentation.
           ns.scenario = { message: e.message, principle: e.principle, reason: e.reason, fromAgent: !!e.from_agent };
           ns.chat = [...s.chat, e.from_agent

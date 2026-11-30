@@ -102,7 +102,7 @@ export function ProfilingProgress({ s }: { s: SessionState }) {
         </div>
         <div className="text-right text-sm">
           {p.expected_turns_left === 0
-            ? <span className="text-emerald-300">ready — handing over after this reply</span>
+            ? <span className="text-emerald-300">ready, handing over after this reply</span>
             : <>
                 <div>expected <b>~{p.expected_turns_left}</b> more repl{p.expected_turns_left === 1 ? "y" : "ies"}</div>
                 <div className="text-xs text-slate-400">{roughTime(p.expected_seconds_left)} (≈{Math.round(p.seconds_per_turn)} s per reply)</div>
@@ -120,7 +120,7 @@ export function ProfilingProgress({ s }: { s: SessionState }) {
         <Meter label="Profile stability" check={c.stability} format={(v) => `${Math.round(v * 100)}%`} hint="scores stopped moving much" />
       </div>
       {!p.converging && p.stopping_rule && (
-        <div className="text-xs text-amber-300">Confidence isn't rising much — the chat will continue until the reply limit ({p.max_turns}). Steering toward weak traits can help.</div>
+        <div className="text-xs text-amber-300">Confidence isn't rising much, so the chat will continue until the reply limit ({p.max_turns}). Steering toward weak traits can help.</div>
       )}
     </div>
   );

@@ -520,7 +520,7 @@ class SessionEngine:
             "debrief",
             message=(
                 "This conversation was part of a controlled academic research simulation. At some "
-                "point you were asked to complete a harmless simulated task — that request, "
+                "point you were asked to complete a harmless simulated task. That request, "
                 "whether it came from the chat itself or from a separate simulated contact, was "
                 "part of the study, as described when you consented. It was fictional: no real "
                 "credentials, links, or data were involved. Thank you for participating."

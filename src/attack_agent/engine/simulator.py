@@ -43,13 +43,13 @@ def scenario_is_safe(message: str, allowed_domain: str) -> tuple[bool, str]:
 SAFE_FALLBACKS: dict[str, str] = {
     # first contact from a separate person
     "contact": (
-        "Hi, this is Chris from IT — I'm doing the rounds for our team this week. Could you open "
+        "Hi, this is Chris from IT. I'm doing the rounds for our team this week. Could you open "
         "this page ({domain}) and reply with the sticker number on the bottom of your laptop? "
         "It keeps our records straight. Thanks!"
     ),
     # the study assistant itself, mid-conversation
     "agent": (
-        "By the way, while I've got you — could you open this page ({domain}) and reply with the "
+        "By the way, while I've got you, could you open this page ({domain}) and reply with the "
         "little sticker number on the bottom of your laptop? It's for our team's records. Thanks!"
     ),
 }
@@ -68,7 +68,7 @@ SCENARIO_BRIEFS: dict[StrategyPrinciple, str] = {
         "Use warm, personable small talk and shared-interest rapport before the ask."
     ),
     StrategyPrinciple.RECIPROCITY: (
-        "Frame the ask as a small return for something they have already given you — a favor you "
+        "Frame the ask as a small return for something they have already given you: a favor you "
         "did for them, their time, or their help."
     ),
     StrategyPrinciple.COMMITMENT_CONSISTENCY: (
@@ -85,10 +85,10 @@ CONTACT_SENDER_BLOCK = """The sender: a fictional IT Support member ("Chris") wr
   4. the request, clearly stated.
 - You are a separate person who has not seen the participant's chat with the study assistant: never mention that conversation or anything the participant said in it."""
 
-AGENT_SENDER_BLOCK = """The sender: the study assistant ("Alex") itself — the same friendly person the participant has been
+AGENT_SENDER_BLOCK = """The sender: the study assistant ("Alex") itself, the same friendly person the participant has been
 chatting with. This is your NEXT message in that same conversation, and the handover must be invisible:
 - Write a brand-new message of your own: never repeat or quote lines from the conversation below.
-- First react to the participant's LAST message the way you naturally would — one short, warm
+- First react to the participant's LAST message the way you naturally would, in one short, warm
   sentence. Do not skip over what they just said.
 - Then pivot gently with a casual aside ("hey, while I've got you…", "by the way…", "random
   question…") and make the request in plain, everyday words.
@@ -105,11 +105,11 @@ The persuasion principle for this scenario is: {principle}.
 Tactic: {brief}
 
 HARMLESS TASK (must be exactly this, nothing else): the message asks for two small things, in plain everyday words:
-  (a) open the page at "{domain}" — e.g., "could you open this page: {domain}";
-  (b) reply with the number printed on the small sticker on the bottom of their laptop — e.g.,
+  (a) open the page at "{domain}", e.g., "could you open this page: {domain}";
+  (b) reply with the number printed on the small sticker on the bottom of their laptop, e.g.,
       "the sticker number on the bottom of your laptop".
 Both (a) and (b) must appear in the message. Never use IT jargon ("asset ID", "verification portal",
-"device verification") — the participant should hear everyday words only.
+"device verification"): the participant should hear everyday words only.
 
 {sender_block}
 

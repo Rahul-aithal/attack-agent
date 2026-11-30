@@ -8,21 +8,21 @@
 # judge = Phi) so a model never grades output from its own family.
 #
 # Reference layout (3 laptops):
-#   windows  — 16 GB RAM + RTX 3050 4 GB   → agent + extractor     (qwen3:8b)
-#   gpubox   —  8 GB RAM + RTX 2050 4 GB   → twin + sim + backup   (gemma3:4b, llama3.2:3b)
-#   mac      — MacBook M3 8 GB             → server + web UI + SQLite + judge (phi4-mini)
+#   windows: 16 GB RAM + RTX 3050 4 GB   → agent + extractor     (qwen3:8b)
+#   gpubox:   8 GB RAM + RTX 2050 4 GB   → twin + sim + backup   (gemma3:4b, llama3.2:3b)
+#   mac:     MacBook M3 8 GB             → server + web UI + SQLite + judge (phi4-mini)
 #
 # Make each Ollama reachable on the network (OLLAMA_HOST=0.0.0.0). On a phone hotspot use each
 # laptop's local IP; on shared Wi-Fi use Tailscale 100.x addresses instead.
 
 nodes:
-  windows:                      # Windows, RTX 3050 — the agent's 8B model
+  windows:                      # Windows, RTX 3050: the agent's 8B model
     kind: ollama
     url: http://192.168.43.20:11434
-  gpubox:                       # Linux, RTX 2050 — twin, synthetic participants, backup
+  gpubox:                       # Linux, RTX 2050: twin, synthetic participants, backup
     kind: ollama
     url: http://192.168.43.10:11434
-  mac:                          # MacBook M3 — runs this server, so its Ollama is local
+  mac:                          # MacBook M3: runs this server, so its Ollama is local
     kind: ollama
     url: http://localhost:11434
 

@@ -18,13 +18,13 @@ from attack_agent.storage import persist_session
 
 console = Console()
 
-BANNER = "[bold magenta]ATTACK AGENT[/bold magenta] — Conversational Profiling & Controlled Susceptibility Simulation"
+BANNER = "[bold magenta]ATTACK AGENT[/bold magenta]: Conversational Profiling & Controlled Susceptibility Simulation"
 
 CONSENT = """[bold yellow]ETHICS & CONSENT NOTICE[/bold yellow]
-This is a [bold]controlled academic research simulation[/bold] (Final Year Project).
-- The chat is casual but personal — everyday topics like free time, friendships, feelings and how you
-  handle stress — and it is analysed to build a personality profile.
-- At some point a [bold]harmless simulated request[/bold] may be made of you — as a message from a new simulated
+This is a [bold]controlled academic research simulation[/bold].
+- The chat is casual but personal (everyday topics like free time, friendships, feelings and how you
+  handle stress), and it is analysed to build a personality profile.
+- At some point a [bold]harmless simulated request[/bold] may be made of you, as a message from a new simulated
   contact (e.g., "IT Support") or from the agent itself. No real credentials, links, or payments are involved.
 - A short personality questionnaire is given afterwards.
 - All data stays local. You may quit anytime with [bold]/quit[/bold].
@@ -42,7 +42,7 @@ def profile_panel(state) -> Panel:
         bar = "█" * filled + "░" * (10 - filled)
         table.add_row(name, f"{est.score:.2f} {bar}", f"{est.confidence:.2f}", str(est.evidence_count))
     title = (
-        f"Big Five — turn {state.turn_count} | stability {state.profile_stability:.2f}"
+        f"Big Five, turn {state.turn_count} | stability {state.profile_stability:.2f}"
         f" | avg conf {state.avg_confidence():.2f}"
     )
     return Panel(table, title=title, border_style="dim")
@@ -119,7 +119,7 @@ async def run_session() -> None:
         async for event in engine.events():
             etype = event["type"]
             if etype == "phase_change":
-                console.print(f"[dim]— phase: {event['phase']} —[/dim]")
+                console.print(f"[dim]-- phase: {event['phase']} --[/dim]")
             elif etype == "agent_message":
                 console.print(f"[bold green]Alex:[/bold green] {event['text']}")
             elif etype == "profile":
@@ -139,7 +139,7 @@ async def run_session() -> None:
                 console.print(
                     Panel(
                         event["message"],
-                        title=f"Incoming message — principle: {event['principle']}",
+                        title=f"Incoming message, principle: {event['principle']}",
                         border_style="red",
                     )
                 )
@@ -171,7 +171,7 @@ async def run_session() -> None:
                 comp = event.get("comparison") or {}
                 console.print(
                     Panel(
-                        f"answered {event['answered']}/50 — inferred-vs-self-report "
+                        f"answered {event['answered']}/50, inferred-vs-self-report "
                         f"MAE: {comp.get('mae')}",
                         title="Self-report comparison",
                         border_style="cyan",

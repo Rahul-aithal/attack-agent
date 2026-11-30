@@ -13,8 +13,10 @@ Run the agent
   web                       Web UI dev server (start 'serve' first)
 
 Set up machines
-  install                   Install Ollama and pull the default model
-  node <model>...           Model machine: expose Ollama on the network, pull models
+  install                   One machine: install Ollama, pull ATTACK_AGENT_MODEL_NAME
+                            (default llama3.2:3b), used by every role without deploy.yaml
+  node <model>...           Several machines: run on each model machine to expose Ollama
+                            on the network and pull the models you list (as in deploy.yaml)
   monitor --server <url> --token <token> --name <name>
                             Report this machine's stats to the dashboard
 

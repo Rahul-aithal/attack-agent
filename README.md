@@ -1,6 +1,6 @@
-# Attack Agent — Conversational Profiling & Controlled Susceptibility Simulation
+# Attack Agent: Conversational Profiling & Controlled Susceptibility Simulation
 
-Academic research prototype (Final Year Project). An autonomous conversational agent profiles a
+Academic research prototype. An autonomous conversational agent profiles a
 **consenting** participant's **Big Five** personality traits through natural chat (a ReAct loop:
 observe → reason → act), hands the profile to a **digital twin** that predicts how the participant
 would react to a **harmless simulated social-engineering scenario**, then compares the twin's
@@ -9,7 +9,7 @@ truth for measuring profiling accuracy.
 
 > Defensive framing. Every scenario is fictional and harmless: the only task ever asked is to
 > "open a simulated page and reply with the number on the sticker on the bottom of your laptop"
-> (its asset ID). **No** passwords, OTPs, payment details, or real links are ever involved — a
+> (its asset ID). **No** passwords, OTPs, payment details, or real links are ever involved; a
 > safety filter rejects and regenerates any message that tries. Every session has a consent step
 > and a debrief; data stays on the study's own machines.
 
@@ -47,7 +47,7 @@ Everything runs through one script, `run.sh` (see [Commands](#commands)).
 
 ```bash
 # 1. Model backend
-bash run.sh install                     # installs Ollama + pulls llama3.2:3b
+bash run.sh install                     # installs Ollama + pulls ATTACK_AGENT_MODEL_NAME (llama3.2:3b)
 
 # 2a. Developer CLI (one session in the terminal)
 bash run.sh chat
@@ -72,8 +72,8 @@ prints the help.
 | `chat` | One session in the terminal | `scripts/run_agent.sh` |
 | `serve` | API + web UI on :8000, prints the admin token | `scripts/serve.sh` |
 | `web` | Web UI dev server (start `serve` first) | `scripts/run_web_dev.sh` |
-| `install` | Install Ollama and pull `llama3.2:3b` | `scripts/install_ollama.sh` |
-| `node <model>...` | Model machine: expose Ollama on the network, pull models | `scripts/node_ollama.sh` |
+| `install` | **One machine:** install Ollama and pull `ATTACK_AGENT_MODEL_NAME` (default `llama3.2:3b`) | `scripts/install_ollama.sh` |
+| `node <model>...` | **Several machines:** on each model machine, expose Ollama on the network and pull its models | `scripts/node_ollama.sh` |
 | `monitor --server <url> --token <token> --name <name>` | Report machine stats to the dashboard | `scripts/node_monitor.py` |
 | `eval [options]` | Synthetic-persona sessions | `attack-agent-eval` |
 | `analysis <report> [args]` | `accuracy`, `calibration`, `twin_match` or `ablations` | `analysis/` |
@@ -118,12 +118,12 @@ cp deploy.example.yaml deploy.yaml           # set the node IPs
 bash run.sh serve                            # prints the admin token
 ```
 
-**Updating:** `git pull` then `bash run.sh serve` — that's all. It syncs
+**Updating:** `git pull` then `bash run.sh serve`. That's all: it syncs
 dependencies, repairs a broken `.venv` by itself, always runs the code in `src/`, and rebuilds the
 web UI when it changed. (On macOS, keep the repo outside an iCloud-synced `Documents`/`Desktop`
 folder; iCloud can flag or offload files inside `.venv`.)
 
-Session data is stored in `outputs/attack_agent.db` on the server machine — copy it off after each
+Session data is stored in `outputs/attack_agent.db` on the server machine; copy it off after each
 session day. Set a fixed `ATTACK_AGENT_ADMIN_TOKEN` in `.env` so the token survives restarts.
 
 ### Running a session
@@ -170,7 +170,7 @@ bash run.sh monitor --server http://<server-ip>:8000 --token <admin token> --nam
 ```
 
 Use a different `--name` per machine (e.g. `windows`, `gpubox`, `mac`). Model-only laptops do
-**not** need the repo — just this one file:
+**not** need the repo, just this one file:
 
 ```bash
 # macOS / Linux
@@ -189,12 +189,12 @@ reports CPU, RAM, swap, battery, network, NVIDIA GPU utilisation / VRAM / temper
 
 The researcher dashboard then shows, live over a WebSocket:
 
-- **Machines** — the above per laptop, flagged red if a laptop stops reporting.
-- **Model activity** — every model call as it runs (role, node, model, elapsed time), recent calls,
+- **Machines**: the above per laptop, flagged red if a laptop stops reporting.
+- **Model activity**: every model call as it runs (role, node, model, elapsed time), recent calls,
   and per role/node/model totals (calls, average latency, failures).
-- **Sessions** — join code, phase, participant online/offline, chat replies, questionnaire
+- **Sessions**: join code, phase, participant online/offline, chat replies, questionnaire
   progress (n/50, live).
-- **Session view** — live transcript, trait radar, convergence, twin vs outcome, and an optional
+- **Session view**: live transcript, trait radar, convergence, twin vs outcome, and an optional
   **steering** panel: topic coverage per trait, "ask next" on a trait, a one-off instruction for
   the next reply, or end the chat early. Every intervention is logged with the session
   (`researcher_steered`, `interventions`) and the study report leaves steered sessions out of the
@@ -221,25 +221,25 @@ fallback, then (optionally) a cloud key. Reasoning models (e.g. qwen3) are calle
 ### BYOK (optional cloud fallback)
 
 Add `openai` / `anthropic` / `gemini` nodes in `deploy.yaml` with `api_key_env: OPENAI_API_KEY`
-(etc.), or add a node live from the researcher UI. Keys are held in memory per process only — never
+(etc.), or add a node live from the researcher UI. Keys are held in memory per process only, never
 written to disk or logs, and redacted from exports.
 
 ---
 
 ## The study flow
 
-1. **Consent** — explicit opt-in before anything runs.
-2. **Profiling** — casual chat; each turn updates a Beta posterior per trait. The participant never
+1. **Consent**: explicit opt-in before anything runs.
+2. **Profiling**: casual chat; each turn updates a Beta posterior per trait. The participant never
    sees their live profile (it would bias them); researchers do.
-3. **Twin handoff** — the profile and the participant's own messages build a persona; the twin
+3. **Twin handoff**: the profile and the participant's own messages build a persona; the twin
    simulates the reply `ATTACK_AGENT_TWIN_SAMPLES` times (default 3), the judge classifies each,
    and the majority is the prediction (confidence = agreement). If the twin or judge model is
    unavailable this is marked as a fallback and the session gets no MATCH/MISS score.
-4. **Simulation** — a principle is chosen (`selection_mode`); the actor sends a harmless, safety-
+4. **Simulation**: a principle is chosen (`selection_mode`); the actor sends a harmless, safety-
    filtered message; up to `scenario_max_exchanges` turns.
-5. **Evaluation** — real outcome judged; `match_flag` = (twin prediction == real outcome).
-6. **Questionnaire** — IPIP-50 self-report (the accuracy ground truth), given *after* the chat.
-7. **Debrief** — what the session was, and that it was fictional.
+5. **Evaluation**: real outcome judged; `match_flag` = (twin prediction == real outcome).
+6. **Questionnaire**: IPIP-50 self-report (the accuracy ground truth), given *after* the chat.
+7. **Debrief**: what the session was, and that it was fictional.
 
 ---
 
@@ -289,4 +289,4 @@ cd web && bun install && bun run build
 
 Consent before, debrief after; harmless fictional scenarios only; a safety filter blocks any request
 for real secrets or real URLs; all data local; participants can abort anytime and request deletion.
-This is a **defensive** study — measuring susceptibility to improve awareness and training.
+This is a **defensive** study, measuring susceptibility to improve awareness and training.

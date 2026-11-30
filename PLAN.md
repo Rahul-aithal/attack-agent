@@ -1,6 +1,6 @@
 # Project Plan
 
-Final Year Project. Research prototype for measuring, with consent, how personality signals in
+Research prototype for measuring, with consent, how personality signals in
 conversation relate to susceptibility in a harmless simulated scenario. All scenarios are
 fictional; no credentials, real links, or payment data are ever involved. Every session has a
 consent step and a debrief.
@@ -55,14 +55,14 @@ Models run on whichever machines have the RAM; the backend and UI run on the hos
 
 ---
 
-## Phase 0 — Housekeeping
+## Phase 0: Housekeeping
 
 - [x] `.gitattributes` (`* text=auto eol=lf`) and renormalize (the 32 "modified" files are only
       CRLF line-ending differences).
 - [x] Rebuild `.venv` (`rm -rf .venv && uv sync`).
 - [x] Add `ruff` and `mypy` to dev dependencies.
 
-## Phase 1 — Backend
+## Phase 1: Backend
 
 ### 1.1 Provider / routing layer (`engine/llm/`)
 - [x] `Provider` interface: `chat_text`, `chat_json`, `stream`, `health`, `list_models`.
@@ -83,7 +83,7 @@ Models run on whichever machines have the RAM; the backend and UI run on the hos
 ### 1.3 Self-report questionnaire (ground truth)
 - [x] IPIP-50 Big Five markers (public domain), with scoring and reverse-keyed items.
 - [x] Given **after** the chat, before the debrief, so it doesn't prime the conversation.
-- [x] Stored next to the inferred profile — this is the main accuracy measure.
+- [x] Stored next to the inferred profile; this is the main accuracy measure.
 
 ### 1.4 Twin generator (replaces the manual prediction file)
 - [x] Build a persona prompt from the profile (scores, style, evidence quotes).
@@ -117,18 +117,18 @@ Models run on whichever machines have the RAM; the backend and UI run on the hos
 - [x] Beta profiler, questionnaire scoring, router fallback, safety filter.
 - [x] Full session with a fake provider; abort and node-down paths.
 
-## Phase 2 — API (FastAPI)
+## Phase 2: API (FastAPI)
 
 - `POST /sessions`, `GET /sessions/{id}`
-- `WS /sessions/{id}/stream` — engine events out, participant messages in (token streaming)
+- `WS /sessions/{id}/stream`: engine events out, participant messages in (token streaming)
 - `POST /sessions/{id}/questionnaire`, `/abort`, `GET /sessions/{id}/export`
 - `GET /nodes`, `PUT /routing`, `POST /byok`
 - `GET/POST /experiments`
 - Researcher endpoints behind an admin token; participant endpoints never return trait data (the
-  participant must not see their live profile — it would bias the study).
+  participant must not see their live profile, as it would bias the study).
 - OpenAPI schema auto-generated; frontend generates a typed client from it.
 
-## Phase 3 — Web UI (`web/`)
+## Phase 3: Web UI (`web/`)
 
 Vite + React + TypeScript + Tailwind + shadcn/ui; Recharts for radar/line charts. Pure SPA talking
 to FastAPI.
@@ -140,23 +140,23 @@ to FastAPI.
   (routing, BYOK, parameters) and an experiments page.
 - Demo: participant chats on one device; host projects the presenter view of the same session.
 
-## Phase 4 — Evaluation (simulated participants)
+## Phase 4: Evaluation (simulated participants)
 
 - [x] Synthetic personas with **known** Big Five scores, played by the `sim_participant` role on a
       different model family from the agent.
-- [x] Exp 1 — accuracy: Pearson r and MAE per trait vs turn count.
-- [x] Exp 2 — ablations: keyword-only vs LLM extractor; model size; stopping rule on/off;
+- [x] Exp 1, accuracy: Pearson r and MAE per trait vs turn count.
+- [x] Exp 2, ablations: keyword-only vs LLM extractor; model size; stopping rule on/off;
       Beta profiler vs v1.
-- [x] Exp 3 — calibration: does high confidence mean low error? (reliability plot)
-- [x] Exp 4 — twin prediction: match rate, confusion matrix; selection-mode comparison.
+- [x] Exp 3, calibration: does high confidence mean low error? (reliability plot)
+- [x] Exp 4, twin prediction: match rate, confusion matrix; selection-mode comparison.
 - [x] Judge validation: hand-label ~100 outcomes, report Cohen's κ.
 - [x] Optional: public personality-labelled text dataset; small real-participant pilot after
       university ethics approval.
 - [x] `analysis/` scripts generate every table and figure from SQLite.
 
-## Phase 5 — Write-up
+## Phase 5: Write-up
 
 - Target a workshop / student track first; extend to a conference or journal once real-participant
   data exists.
-- Sections: motivation (defensive — measuring susceptibility), related work, method, system,
+- Sections: motivation (defensive: measuring susceptibility), related work, method, system,
   experiments, results, ethics, limitations, future work.

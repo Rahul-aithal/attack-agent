@@ -98,7 +98,7 @@ def session_report_md(session_id: str, settings: Settings | None = None) -> str 
     outcome = (data["outcomes"] or [None])[0]
 
     out: list[str] = []
-    out.append(f"# Session report — `{s['id']}`")
+    out.append(f"# Session report: `{s['id']}`")
     out.append(f"_Generated {datetime.now(UTC).strftime('%Y-%m-%d %H:%M UTC')}_")
     out.append("")
     status = "aborted" if s.get("aborted") else s.get("phase", "")
@@ -154,7 +154,7 @@ def session_report_md(session_id: str, settings: Settings | None = None) -> str 
     twin = cfg.get("twin") or {}
     if pred:
         source = twin.get("source", "model")
-        flag = "" if source in ("model", "manual") else f" — **{source}: not a real prediction**"
+        flag = "" if source in ("model", "manual") else f" (**{source}: not a real prediction**)"
         out.append(
             f"**Twin predicted:** {pred['predicted_outcome']} "
             f"(agreement {pred['confidence']:.2f}){flag}"
@@ -170,7 +170,7 @@ def session_report_md(session_id: str, settings: Settings | None = None) -> str 
             out.append(_quote(x.get("reply", "")))
     if outcome:
         out.append("")
-        judged = " — judged by keyword rules (judge model unavailable)" if cfg.get(
+        judged = " (judged by keyword rules; judge model unavailable)" if cfg.get(
             "judged_by") == "rules" else ""
         out.append(
             f"**Real outcome:** {outcome['outcome']} "
@@ -180,7 +180,7 @@ def session_report_md(session_id: str, settings: Settings | None = None) -> str 
             out.append("")
             out.append(_quote(outcome["rationale"]))
         for sig in outcome.get("resistance_signals") or []:
-            out.append(f"- resistance: {sig.get('signal_type')} — {sig.get('description', '')}")
+            out.append(f"- resistance: {sig.get('signal_type')}: {sig.get('description', '')}")
     out.append("")
 
     # ---- evidence
@@ -255,7 +255,7 @@ def session_report_md(session_id: str, settings: Settings | None = None) -> str 
             who = scenario_who
         else:
             who = "**Alex (agent)**"
-        out.append(f"{who} — turn {t['turn']}")
+        out.append(f"{who}, turn {t['turn']}")
         out.append("")
         out.append(_quote(t["message"]))
         out.append("")

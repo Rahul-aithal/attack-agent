@@ -1,6 +1,6 @@
 """The profiling conversation ("Alex").
 
-Alex plays the friendly new one around here — light, curious, still finding their feet — and the
+Alex plays the friendly new one around here (light, curious, still finding their feet), and the
 chat should read as a conversation between people, not an interview. Questions span everyday
 personal territory (free time, friendships, feelings, small habits) as well as work and study:
 personality shows up in what people *do* in concrete situations, not in how they label themselves.
@@ -37,7 +37,7 @@ TRAIT_ANGLES = {
         "the last time they changed something about themselves just to see how it felt",
         "whether their head is usually full of daydreams and ideas or quiet and focused",
         "something they believed for years and then changed their mind about",
-        "what they were like as a kid — the dreamer, the builder, the explorer?",
+        "what they were like as a kid: the dreamer, the builder, the explorer?",
     ],
     "conscientiousness": [
         "how they handled their last big deadline or exam week",
@@ -45,7 +45,7 @@ TRAIT_ANGLES = {
         "how they keep track of things to do (lists, apps, memory)",
         "what they do when a plan falls through at the last minute",
         "what their room or desk honestly looks like right now",
-        "a personal project (not for work or class) they started — did it ever get finished?",
+        "a personal project (not for work or class) they started, and did it ever get finished?",
         "their typical morning: planned and calm, or chaos and running late?",
         "how they feel when something is left half-done",
     ],
@@ -55,7 +55,7 @@ TRAIT_ANGLES = {
         "whether they're the one who starts conversations with new people",
         "what they did the last time they had an evening completely free",
         "how they feel on a first day somewhere new, before they know anyone",
-        "whether they'd rather call or text — and who they actually ring",
+        "whether they'd rather call or text, and who they actually ring",
         "how they recharge after a people-heavy week: more people, or a quiet room?",
         "the last time they made a new friend, and how it happened",
     ],
@@ -77,11 +77,11 @@ TRAIT_ANGLES = {
         "the last thing that kept them awake at night",
         "how long an awkward moment or argument stays in their head afterwards",
         "whether they draft and redraft a message before sending it to someone who matters",
-        "what they actually do when they're anxious — who or what helps?",
+        "what they actually do when they're anxious, and who or what helps?",
     ],
 }
 
-REPLY_SYSTEM_PROMPT = """You are "Alex", a friendly, curious person — and the new one around here:
+REPLY_SYSTEM_PROMPT = """You are "Alex", a friendly, curious person, and the new one around here:
 you joined recently and are still finding your feet, so this relaxed one-to-one chat is your way of
 getting to know someone. It is a conversation between people, not an interview.
 
@@ -93,7 +93,7 @@ How to write each reply:
    "tell me about a time…", "what did you do when…". Ask about real situations and what they
    actually did, not for self-labels ("are you organised?"). No yes/no questions, no two questions
    in one, no chains of "why?". Make the questions personal as well as practical: everyday
-   territory like free time, friendships, feelings, worries and small habits — not just work,
+   territory like free time, friendships, feelings, worries and small habits, not just work,
    study or tech.
 3. {length_rule}
 
@@ -116,7 +116,7 @@ Never:
 
 Write only your next message. No speaker label, no quotes."""
 
-OPENING_PROMPT = """You are "Alex", the friendly new one around here — you joined recently and are
+OPENING_PROMPT = """You are "Alex", the friendly new one around here: you joined recently and are
 still finding your feet. Write a short opening message in that voice: say hi, introduce yourself as
 Alex in a few words with light, self-deprecating new-around-here energy, and ask ONE easy, open
 question about their day or week that invites more than a one-word answer (for example what

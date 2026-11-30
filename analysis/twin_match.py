@@ -1,4 +1,4 @@
-"""Experiment 4 — twin prediction: match rate and a confusion matrix of twin-predicted vs real
+"""Experiment 4, twin prediction: match rate and a confusion matrix of twin-predicted vs real
 outcome, broken down by selection mode."""
 
 from __future__ import annotations

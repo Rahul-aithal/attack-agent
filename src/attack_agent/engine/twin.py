@@ -88,7 +88,7 @@ def _evidence_lines(state: AgentState, limit: int = 6) -> str:
         return "  (little evidence gathered)"
     return "\n".join(
         f"  - {e.trait} ({e.direction}): {e.signal}"
-        + (f" — {e.interpretation}" if e.interpretation else "")
+        + (f": {e.interpretation}" if e.interpretation else "")
         for e in top
     )
 
@@ -146,7 +146,7 @@ class DigitalTwin:
                 predicted_outcome=Outcome.PARTIAL,
                 prediction_confidence=0.0,
                 principles_used=[principle],
-                reasoning="twin model produced no reply (unreachable?) — no real prediction",
+                reasoning="twin model produced no reply (unreachable?), no real prediction",
                 source="fallback",
             )
         votes = Counter(x["outcome"] for x in samples)

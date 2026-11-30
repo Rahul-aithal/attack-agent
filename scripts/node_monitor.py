@@ -12,7 +12,7 @@ psutil by itself:
 Windows without the repo: download just this file and run the same command in PowerShell.
 
 Every --interval seconds it POSTs CPU, RAM, swap, battery, network, NVIDIA GPU (utilisation,
-VRAM, temperature, power — via nvidia-smi when present) and the models Ollama currently has
+VRAM, temperature, power, via nvidia-smi when present) and the models Ollama currently has
 loaded (with how much of each sits in GPU memory) to <server>/telemetry. Nothing else is sent.
 """
 
@@ -166,7 +166,7 @@ def main() -> None:
             failures = 0
         except urllib.error.HTTPError as exc:
             if exc.code == 401:
-                sys.exit("token rejected — copy the current admin token from the server terminal")
+                sys.exit("token rejected: copy the current admin token from the server terminal")
             failures += 1
         except Exception as exc:
             failures += 1

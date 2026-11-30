@@ -47,7 +47,7 @@ def behavioral_summary(state: AgentState) -> list[str]:
         )
         line = f"  - {estimate.trait}: {level} ({estimate.score:.2f}, confidence {estimate.confidence:.2f}, {estimate.evidence_count} evidence items)"
         if strongest:
-            line += f" — e.g. [{strongest.signal}]"
+            line += f", e.g. [{strongest.signal}]"
         summary.append(line)
     return summary or ["  - insufficient evidence collected"]
 
@@ -60,7 +60,7 @@ def write_twin_data(state: AgentState, output_dir=None) -> Path:
 
     lines = [
         "=" * 64,
-        "DIGITAL TWIN HANDOFF DATA — EDGECLONE ATTACK AGENT",
+        "DIGITAL TWIN HANDOFF DATA: EDGECLONE ATTACK AGENT",
         "=" * 64,
         f"SESSION_ID: {state.session_id}",
         f"TIMESTAMP: {datetime.now(UTC).isoformat()}",
@@ -84,7 +84,7 @@ def write_twin_data(state: AgentState, output_dir=None) -> Path:
             lines.append(
                 f"  [turn {ev.conversation_turn}] {ev.trait} ({ev.direction}) "
                 f"strength={ev.evidence_strength:.2f} :: {ev.signal}"
-                + (f" — {ev.interpretation}" if ev.interpretation else "")
+                + (f": {ev.interpretation}" if ev.interpretation else "")
             )
     else:
         lines.append("  (none)")
