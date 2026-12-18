@@ -10,10 +10,10 @@ order: 4
 
 Reports are generated from the database as Markdown. PDF is rendered only on request.
 
-Every report has three buttons on the dashboard: **view** opens it in a new tab, **.md**
-downloads the Markdown and **PDF** downloads a PDF (rendered on the server, which takes a moment).
-If something goes wrong, the reason appears next to the buttons; the dashboard stays open. Allow
-pop-ups for the dashboard if **view** reports that the tab was blocked.
+Every report has three buttons on the dashboard: **view** shows it in a panel over the dashboard
+(Esc or ✕ closes it), **.md** downloads the Markdown and **PDF** downloads a PDF (rendered on the
+server, which takes a moment). After a download, the file name appears next to the buttons; if
+something goes wrong, the reason appears there instead and the dashboard stays open.
 
 | Report | Dashboard | Contents |
 |---|---|---|

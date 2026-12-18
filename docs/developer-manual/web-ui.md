@@ -41,8 +41,8 @@ bash run.sh web      # terminal 2: Vite, usually on :5173
 path, add it to `server.proxy` too.
 
 Reports are fetched by `components/ReportButtons.tsx` with the token in the `X-Admin-Token` header,
-then shown in a new tab or saved as a file, so a failure shows a message instead of leaving the
-dashboard.
+then shown in a panel on the same page (no new tab, so pop-up blockers and in-app browsers cannot
+stop it) or saved as a file, so a failure shows a message instead of leaving the dashboard.
 
 ## Adding an event to the UI
 

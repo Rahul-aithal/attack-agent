@@ -21,7 +21,7 @@ order: 6
 | No report link | session not finished | finish or abort it |
 | New session fails with 403 | public sessions disabled | set `ATTACK_AGENT_PUBLIC_SESSIONS=true` |
 | Cloud node has no key | key written only in `.env` | **export** it in the shell, see [deploy.yaml](../reference/deploy-yaml.md#api-keys) |
-| **view** says the tab was blocked | pop-up blocker | allow pop-ups for the dashboard, or use **.md** |
+| **.md** or **PDF** says saved but no file appears | the browser saved it to its downloads folder, or asks before downloading | check the browser's downloads list; in an in-app browser use **view** instead |
 | Chats end sooner than expected | time limit reached | see why in the session report; raise `ATTACK_AGENT_CHAT_TIME_LIMIT_MINUTES`, or `0` for none |
 | Terminal client stops responding during the request | empty line or `/status` was entered | press Ctrl+C |
 | `monitor: token rejected` | stale token | restart the monitor with the current token |
