@@ -73,6 +73,7 @@ ATTACK_AGENT_MAX_TURNS=12 bash run.sh serve    # one-off override
 | Variable | Default | Meaning |
 |---|---|---|
 | `ATTACK_AGENT_PLANNER_ENABLED` | `true` | plan each chat reply with the `planner` role |
+| `ATTACK_AGENT_SHARE_REPLY_EVERY` | `3` | one profiling reply in this many reacts and shares instead of asking (after a rich answer); `0` or `1` = always ask |
 | `ATTACK_AGENT_SEMANTIC_REPEAT_THRESHOLD` | `0.8` | cosine similarity at which a question repeats an earlier one; tune with the `similarity` in `agent_rewrite` events |
 
 ## Consistency flags

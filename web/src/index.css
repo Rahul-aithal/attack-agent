@@ -10,3 +10,5 @@ body {
   font-family: "Poppins", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 * { box-sizing: border-box; }
+/* no double-tap zoom delay on controls; the tap highlight is replaced by the focus/active styles */
+button, input, label, a { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }

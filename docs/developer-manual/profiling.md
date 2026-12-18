@@ -8,8 +8,9 @@ order: 4
 
 ## Conversation (`engine/conversation.py`)
 
-"Alex" is a friendly newcomer. The prompt asks for one open, situational question per reply and bans
-mentioning the study and asking about sensitive or identifying topics. These bans are prompt
+"Alex" is a friendly newcomer. Most replies react to something specific and ask one open,
+situational question; some only react and share (see [Share replies](#share-replies)). The prompt
+bans mentioning the study and asking about sensitive or identifying topics. These bans are prompt
 instructions, not an enforced filter.
 
 | Behaviour | Rule |
@@ -17,6 +18,7 @@ instructions, not an enforced filter.
 | Topic planning | none after the first reply; then stay on a trait for up to 2 replies while its confidence is below 0.55, else move to the least-covered trait |
 | Planner | before each reply the `planner` role labels the question just answered, notes known facts and per-trait hypotheses, and proposes a goal and a fresh question with its reasoning; see below |
 | Angles | `TRAIT_ANGLES`: example angles per trait, each suggested once |
+| Share replies | one reply in `share_reply_every` (3) reacts and shares instead of asking; see below |
 | Length | 1–3 sentences; under 30 words on phones |
 | History | last 10 messages, up to 20 memory entries, and the covered topics |
 | Repeat guard | shared-word similarity ≥ 0.5, or embedding cosine ≥ `semantic_repeat_threshold` (0.8), triggers one regeneration |
@@ -32,6 +34,24 @@ the **newest** question (`last_topic`, reusing an earlier label for the same sub
 added to `AgentState.covered_topics` and the memory entry's `subject`. Asked to relabel the whole
 history, 3–4B models invented topics and dropped others. If the planner fails, `planned_by` is
 `unavailable` and the reply is written as before.
+
+### Share replies
+
+People chatting do not end every message with a question, so `reply_mode` (`conversation.py`)
+picks `share` for one reply in `share_reply_every`: Alex reacts and shares something ordinary of
+their own (`SHARE_RULE`) and the planner's question idea is left out of the prompt. The choice
+is made by rule, not by the model, and only when it costs little evidence:
+
+- not before reply 3, and never after an answer under 12 words (a short answer gets an easy
+  question instead);
+- only after `share_reply_every - 1` asking replies in a row, so never two shares close together;
+- never when a researcher note steers the reply. `share_reply_every` 0 or 1 turns it off.
+
+Small models add a question anyway (2 of 12 share replies on `gemma3:4b` and `llama3.2:3b` in live
+tests on 18 December 2026), so `drop_questions` removes question sentences from a share reply,
+before the repeat guard, unless fewer than 4 words would be left. `agent_plan` records
+`reply_mode` and, when a question was removed, `question_trimmed`. The participant's next answer
+after a share reply pairs with no question, so it adds nothing to the memory.
 
 ### Repeat guard
 

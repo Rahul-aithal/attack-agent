@@ -24,7 +24,10 @@ sessions).
 ## During the chat
 
 - Answer naturally. Messages are limited to 2000 characters.
-- The send button waits while Alex is writing.
+- Alex shows a typing indicator before each message, and a longer message can arrive as two or
+  three bubbles. The send button waits until Alex has finished.
+- Alex does not always ask a question; sometimes Alex just reacts or shares something. Reply to
+  that however you like.
 - You never see your personality estimate during the study.
 - The chat has a time limit (15 minutes unless the researcher changed it). When it is up, the chat
   moves on by itself; you do not need to finish your message.

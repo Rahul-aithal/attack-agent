@@ -278,7 +278,7 @@ def test_participant_stream_never_receives_consistency_flags(client):
         except WebSocketDisconnect:
             pass
     assert "debrief" in seen
-    assert not seen & {"consistency_flag", "intervention", "training_report"}
+    assert not seen & {"consistency_flag", "intervention", "training_report", "agent_token"}
     # ...but the flag was raised and stored with the session for researchers
     export = client.get(f"/sessions/{sid}/export", headers={"X-Admin-Token": "tok"}).json()
     snapshot = export["session"]["config_snapshot"]

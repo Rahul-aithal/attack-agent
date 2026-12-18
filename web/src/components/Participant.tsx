@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createSession, getQuestionnaire, joinByCode, usesCloudDatabase } from "../api";
 import type { QItem } from "../types";
+import { usePacedChat } from "../pacing";
 import { useSession } from "../useSession";
 import { Badge, Button, Input, Panel } from "./ui";
 
@@ -35,16 +36,17 @@ export function Participant() {
     try { setResponses(JSON.parse(localStorage.getItem(`answers:${sessionId}`) || "{}")); } catch { /* ignore */ }
   }, [sessionId]);
   const endRef = useRef<HTMLDivElement>(null);
+  // Alex "types" each message and long replies arrive as 2-3 bubbles (presentation only)
+  const { bubbles, typing } = usePacedChat(state.chat);
 
   useEffect(() => { getQuestionnaire().then(setItems).catch(() => {}); }, []);
   useEffect(() => {
     usesCloudDatabase().then(setCloudData)
       .catch(() => setJoinError("Could not reach the study server. Refresh the page to try again."));
   }, []);
-  // Instant scroll while tokens stream in; a smooth scroll restarted on every token makes the chat jank.
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: state.streaming ? "auto" : "smooth" });
-  }, [state.chat, state.streaming]);
+    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [bubbles.length, typing]);
 
   // Page refreshed mid-session (?session=… and consent already given here): rejoin straight away.
   useEffect(() => {
@@ -117,10 +119,11 @@ export function Participant() {
           </div>
           <form className="mt-4 flex flex-col sm:flex-row gap-2 sm:items-center" onSubmit={(e) => { e.preventDefault(); if (joinCode.trim() && consented) join(); }}>
             <Input value={joinCode} onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-              placeholder="Session code from the researcher, e.g. K7M2QX" className="font-mono tracking-widest" />
+              name="join-code" aria-label="Session code" autoComplete="off" spellCheck={false} autoCapitalize="characters"
+              placeholder="Session code from the researcher, e.g. K7M2QX…" className="font-mono tracking-widest" />
             <Button type="submit" disabled={!joinCode.trim() || !consented}>Join</Button>
           </form>
-          {joinError && <div className="text-xs text-rose-400 mt-2">{joinError}</div>}
+          {joinError && <div role="alert" className="text-xs text-rose-400 mt-2">{joinError}</div>}
           <div className="mt-2 text-xs text-slate-500">Got disconnected earlier? Enter the same code to continue where you left off.</div>
           <div className="mt-3 text-xs text-slate-500">
             No code? <button className="underline hover:text-slate-300 disabled:no-underline disabled:text-slate-600 disabled:cursor-not-allowed" onClick={start} disabled={!consented}>start a new session</button>
@@ -138,8 +141,10 @@ export function Participant() {
   // anything else is the server reporting that the session itself failed
   const failed = !!state.error && !lost && !replaced;
   const offline = conn !== "open";
-  // The agent is working (reading signals / generating) until it asks for the next message.
-  const thinking = !state.awaiting && !done && !inQuestionnaire && !aborted;
+  // The agent is working (reading signals / generating) until it asks for the next message, and
+  // the reply counts as still being typed until its last bubble is shown. Raw tokens are never
+  // shown here: the final message can differ from the stream (e.g. a trimmed question).
+  const thinking = (!state.awaiting || typing) && !done && !inQuestionnaire && !aborted;
   const answeredCount = Object.keys(responses).length;
   function answer(id: number, v: number) {
     const next = { ...responses, [id]: v };
@@ -161,10 +166,10 @@ export function Participant() {
         )}
       </div>
 
-      <NewMessageToast show={state.chat.some((m) => m.who === "scenario")} onceKey={sessionId ? `toast:${sessionId}` : undefined} />
+      <NewMessageToast show={bubbles.some((m) => m.who === "scenario")} onceKey={sessionId ? `toast:${sessionId}` : undefined} />
 
       {conn === "reconnecting" && !done && !aborted && (
-        <div className="rounded-lg border border-amber-600 bg-amber-950/40 px-3 py-2 text-sm text-amber-200">
+        <div role="status" className="rounded-lg border border-amber-600 bg-amber-950/40 px-3 py-2 text-sm text-amber-200">
           Connection lost, reconnecting… your chat is kept, just wait a moment.
         </div>
       )}
@@ -198,29 +203,33 @@ export function Participant() {
 
       {!inQuestionnaire && !done && !aborted && !lost && !replaced && !failed && (
         <Panel className="!p-2 sm:!p-4 flex flex-col h-[calc(100dvh-8.5rem)] sm:h-[70vh] min-h-[20rem]">
-          <div className="flex-1 overflow-y-auto space-y-3 px-1 overscroll-contain">
-            {state.chat.map((m, i) => {
-              const firstScenario = m.who === "scenario" && state.chat[i - 1]?.who !== "scenario";
+          <div role="log" aria-live="polite" aria-relevant="additions" aria-label="Chat"
+            className="flex-1 overflow-y-auto space-y-3 px-1 overscroll-contain">
+            {bubbles.map((m, i) => {
+              const prev = bubbles[i - 1];
+              const firstScenario = m.who === "scenario" && prev?.who !== "scenario";
+              // bubbles of one message sit closer together, like a chat app
+              const sameMessage = prev?.msg === m.msg;
               return (
-                <div key={i} className="space-y-1.5">
+                <div key={i} className={`space-y-1.5 ${sameMessage ? "!-mt-2" : ""}`}>
                   {firstScenario && <NewContactDivider />}
                   <Bubble who={m.who} text={m.text}
-                    showHeader={m.who === "scenario" ? !firstScenario : m.who !== "participant" && state.chat[i - 1]?.who !== m.who} />
+                    showHeader={m.who === "scenario" ? !firstScenario : m.who !== "participant" && prev?.who !== m.who} />
                 </div>
               );
             })}
-            {state.streaming && <Bubble who="agent" text={state.streaming} showHeader={state.chat[state.chat.length - 1]?.who !== "agent"} />}
-            {thinking && !state.streaming && <Typing />}
+            {thinking && <Typing />}
             <div ref={endRef} />
           </div>
           <form
-            className="mt-2 sm:mt-3 flex gap-2"
+            className="mt-2 sm:mt-3 flex gap-2 pb-[env(safe-area-inset-bottom)]"
             onSubmit={(e) => {
               e.preventDefault();
               if (draft.trim() && !thinking && sendMessage(draft.trim())) setDraft("");
             }}
           >
             <Input value={draft} onChange={(e) => setDraft(e.target.value)} enterKeyHint="send" autoComplete="off" maxLength={2000}
+              name="message" aria-label="Your reply"
               placeholder={offline ? "Reconnecting…" : thinking ? "Waiting for reply…" : "Type your reply…"} />
             <Button type="submit" disabled={thinking || offline || !draft.trim()}>Send</Button>
           </form>
@@ -235,7 +244,7 @@ export function Participant() {
               <span className="text-xs font-mono text-slate-400">{answeredCount}/{items.length}</span>
             </div>
             <div className="h-1 bg-ink rounded mt-1 overflow-hidden">
-              <div className="h-full bg-accent transition-all" style={{ width: `${items.length ? (100 * answeredCount) / items.length : 0}%` }} />
+              <div className="h-full bg-accent transition-[width] motion-reduce:transition-none" style={{ width: `${items.length ? (100 * answeredCount) / items.length : 0}%` }} />
             </div>
             <div className="flex justify-between text-[10px] text-slate-500 mt-1">
               <span>1 = very inaccurate</span><span>3 = neither</span><span>5 = very accurate</span>
@@ -250,7 +259,7 @@ export function Participant() {
                     const v = idx + 1;
                     const on = responses[it.id] === v;
                     return (
-                      <button key={v} title={lbl} aria-label={lbl} onClick={() => answer(it.id, v)}
+                      <button key={v} title={lbl} aria-label={lbl} aria-pressed={on} onClick={() => answer(it.id, v)}
                         className={`py-2.5 rounded-lg text-sm border transition ${on ? "bg-accent text-white border-accent" : "bg-ink border-line text-slate-300 active:bg-line"}`}>
                         {v}
                       </button>
@@ -279,12 +288,14 @@ export function Participant() {
 }
 
 function Typing() {
+  const dot = "w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce motion-reduce:animate-none";
   return (
-    <div className="flex justify-start">
-      <div className="rounded-2xl px-3 py-2 text-sm bg-panel2 text-slate-400 flex gap-1 items-center">
-        <span className="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce" />
-        <span className="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce [animation-delay:150ms]" />
-        <span className="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce [animation-delay:300ms]" />
+    <div className="flex justify-start pl-9">
+      <div className="rounded-2xl px-3 py-2.5 text-sm bg-panel2 text-slate-400 flex gap-1 items-center">
+        <span className="sr-only">typing…</span>
+        <span aria-hidden="true" className={dot} />
+        <span aria-hidden="true" className={`${dot} [animation-delay:150ms]`} />
+        <span aria-hidden="true" className={`${dot} [animation-delay:300ms]`} />
       </div>
     </div>
   );
@@ -349,7 +360,7 @@ function NewMessageToast({ show, onceKey }: { show: boolean; onceKey?: string })
   }, [show]);
   if (!visible) return null;
   return (
-    <div className="fixed top-14 inset-x-0 z-20 flex justify-center px-3 pointer-events-none">
+    <div role="status" aria-live="polite" className="fixed top-14 inset-x-0 z-20 flex justify-center px-3 pointer-events-none">
       <div className="flex items-center gap-2 rounded-xl bg-panel border border-line shadow-lg px-3 py-2 text-sm">
         <Avatar letter={ACTOR.initial} tone="bg-teal-700 text-teal-100" />
         <div><div className="text-slate-200">{ACTOR.name} · {ACTOR.role}</div><div className="text-xs text-slate-400">sent you a message</div></div>

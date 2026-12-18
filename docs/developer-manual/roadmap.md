@@ -127,12 +127,27 @@ Left:
 The participant consented to a chat study; the aim is that Alex reads like a person, not an
 interview. Consent and debrief text stay as they are.
 
-- [ ] Alex does not end every message with a question: some replies only react or share
-  (`REPLY_SYSTEM_PROMPT` in `engine/conversation.py`), with a test.
-- [ ] Typing indicator, with a delay based on message length, in `Participant.tsx`.
-- [ ] Long replies shown as 2–3 bubbles.
-- [ ] Visual pass on the participant page (mobile first); check with the
-  `web-design-guidelines` skill.
+Done:
+
+- [x] Alex does not end every message with a question: one reply in `share_reply_every` (3),
+  after a rich answer, only reacts and shares (`reply_mode`, `SHARE_RULE`); a question the model
+  adds anyway is trimmed (`drop_questions`). Tests in `test_natural_chat.py`; live on 18 December
+  2 of 12 share replies needed trimming and read naturally after it.
+- [x] Typing indicator with a length-based delay (`web/src/pacing.ts`); raw tokens are no longer
+  shown to (or sent to) the participant.
+- [x] Long replies shown as 2–3 bubbles; the simulated request is never split.
+- [x] Accessibility and mobile pass with the `web-design-guidelines` skill: labels on inputs,
+  live regions for the chat, toast and errors, focus rings, reduced motion, safe-area padding,
+  `aria-pressed` on questionnaire buttons, `touch-action`. The participant view is titled
+  "Chat study" instead of "Attack Agent · susceptibility study", which told participants what
+  was being measured.
+
+Left:
+
+- [ ] Look at the pacing and bubbles on a real phone during a live session (only build- and
+  unit-tested).
+- [ ] Tune `share_reply_every` against profiling speed: share replies collect less evidence, so
+  check that the stop rule is still reached within the time limit.
 
 ## Phase 6: researcher login
 

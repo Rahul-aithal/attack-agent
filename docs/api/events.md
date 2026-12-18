@@ -13,7 +13,6 @@ Every engine event has `type` and `session_id`.
 | `type` | Fields | Meaning |
 |---|---|---|
 | `phase_change` | `phase` | new [phase](../user-manual/index.md#session-phases) |
-| `agent_token` | `token` | streaming fragment of a reply |
 | `agent_message` | `text` | final reply; replaces the streamed text |
 | `participant_message` | `text` | echo of accepted input |
 | `await_message` | `context`: `profiling` or `scenario` | input expected |
@@ -31,10 +30,11 @@ Every engine event has `type` and `session_id`.
 
 | `type` | Fields | Meaning |
 |---|---|---|
+| `agent_token` | `token` | streaming fragment of a reply; researcher only because the final `agent_message` can differ (a share reply's question is trimmed) |
 | `trait_update` | `trait`, `delta` | score change |
 | `profile` | `turn`, `traits`, `stability`, `avg_confidence`, `progress` | profile snapshot |
 | `profiling_end` | `reason` (`stop_rule`, `max_turns`, `time_limit`, `researcher`), `replies`, `seconds` | the profiling chat ended |
-| `agent_plan` | `turn`, `focus`, `auto_focus`, `note`, `steered`, `planned_by`, and when the planner ran `goal`, `next_question`, `reasoning`, `known`, `hypotheses`, `last_topic`; always `covered_topics` | the agent's plan for the next reply |
+| `agent_plan` | `turn`, `focus`, `auto_focus`, `note`, `steered`, `reply_mode` (`ask` or `share`), `question_trimmed` (share replies only, after the reply), `planned_by`, and when the planner ran `goal`, `next_question`, `reasoning`, `known`, `hypotheses`, `last_topic`; always `covered_topics` | the agent's plan for the next reply |
 | `memory` | `turn`, `topic`, `question`, `answer` | answered question |
 | `agent_rewrite` | `turn`, `repeated`, `draft`, `fixed`, `similarity`, `method` (`words` or `meaning`) | repeat guard fired |
 | `twin_prediction` | `predicted_outcome`, `confidence`, `first_reaction`, `principles`, `reasoning`, `source`, `samples` | prediction (`source` `degenerate` or `fallback` is not a real prediction) |

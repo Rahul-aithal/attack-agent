@@ -36,6 +36,8 @@ PERSIST_RETRY_SECONDS = (2, 10)  # waits between attempts to save a finished ses
 RESEARCHER_ONLY_EVENTS = {
     "trait_update", "profile", "twin_prediction", "agent_plan", "intervention", "memory",
     "agent_rewrite", "profiling_end", "consistency_flag", "training_report",
+    # raw tokens may hold text the engine trims afterwards; participants get the final message
+    "agent_token",
 }
 
 
@@ -465,6 +467,7 @@ class SessionManager:
             "consistency_trait_gap": s.consistency_trait_gap,
             "consistency_caution_score": s.consistency_caution_score,
             "training_trait_level": s.training_trait_level,
+            "share_reply_every": s.share_reply_every,
             "routing": {role: [str(r) for r in routes] for role, routes in self.router.roles.items()},
         }
 

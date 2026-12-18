@@ -65,6 +65,9 @@ class Settings(BaseSettings):
     planner_enabled: bool = True
     # cosine similarity at which a new question counts as a repeat of an earlier one (embeddings)
     semantic_repeat_threshold: float = 0.8
+    # one profiling reply in this many only reacts and shares (no question), after a rich answer;
+    # 0 or 1 = Alex always asks
+    share_reply_every: int = 3
 
     # ---- consistency flags (researcher-only, never verdicts) ----
     # check each chat answer against earlier ones in the background (planner role, 1-2 calls)

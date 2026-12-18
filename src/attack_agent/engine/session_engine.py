@@ -27,7 +27,12 @@ from loguru import logger
 
 from attack_agent.config import Settings, get_settings
 from attack_agent.engine import consistency
-from attack_agent.engine.conversation import RepeatChecker, extract_questions
+from attack_agent.engine.conversation import (
+    RepeatChecker,
+    drop_questions,
+    extract_questions,
+    reply_mode,
+)
 from attack_agent.engine.evaluator import OutcomeEvaluator
 from attack_agent.engine.llm import RoleClient, Router, current_session_id
 from attack_agent.engine.planner import ConversationPlanner, merge_topics
@@ -890,16 +895,19 @@ class SessionEngine:
         conv.commit_focus(focus, state)
         # The planner's visible reasoning: what is known, what is covered, what to ask and why.
         plan = await self.planner.plan(state, focus, note) if self.settings.planner_enabled else None
-        if plan and plan.get("last_topic"):
+        # label only a question answered this turn (after a share reply there is none)
+        fresh = bool(state.memory) and state.memory[-1].get("turn") == state.turn_count
+        if plan and plan.get("last_topic") and fresh:
             state.covered_topics = merge_topics(state.covered_topics, [plan["last_topic"]])
-            if state.memory:
-                state.memory[-1]["subject"] = plan["last_topic"]
+            state.memory[-1]["subject"] = plan["last_topic"]
+        mode = "ask" if note else reply_mode(state, self.settings.share_reply_every)
         record = {
             "turn": state.turn_count,
             "focus": focus,
             "auto_focus": auto_focus,
             "note": note,
             "steered": bool(steer),
+            "reply_mode": mode,
             "planned_by": "model" if plan else ("off" if not self.settings.planner_enabled
                                                 else "unavailable"),
             **(plan or {}),
@@ -908,7 +916,7 @@ class SessionEngine:
         await self._emit("agent_plan", **{**record, "covered_topics": state.covered_topics})
         parts: list[str] = []
         try:
-            async for token in conv.stream_reply(state, focus, note, plan):
+            async for token in conv.stream_reply(state, focus, note, plan, mode):
                 parts.append(token)
                 await self._emit("agent_token", token=token)
         except Exception as exc:
@@ -917,9 +925,18 @@ class SessionEngine:
         text = clean_reply("".join(parts))
         if not text:
             try:
-                text = clean_reply(await conv.generate_reply(state, focus, note, plan))
+                text = clean_reply(await conv.generate_reply(state, focus, note, plan, mode))
             except Exception as exc:
                 logger.warning("reply generation failed on every route: {}", exc)
+        def share_only(draft: str) -> str:
+            # small models add a question anyway: trim it so a share reply only reacts and shares
+            if mode != "share" or not extract_questions(draft):
+                return draft
+            trimmed = drop_questions(draft)
+            record["question_trimmed"] = trimmed != draft
+            return trimmed
+
+        text = share_only(text)
         # Repeat guard: if the reply re-asks an earlier question (same words or same meaning),
         # regenerate once naming it.
         hit = await self.repeats.find(text, state) if text else None
@@ -930,9 +947,9 @@ class SessionEngine:
                 "or asked the same thing in other words. Ask about a subject that is not covered yet."
             )
             try:
-                retry = clean_reply(await conv.generate_reply(
-                    state, focus, f"{note} {retry_note}" if note else retry_note, plan
-                ))
+                retry = share_only(clean_reply(await conv.generate_reply(
+                    state, focus, f"{note} {retry_note}" if note else retry_note, plan, mode
+                )))
             except Exception as exc:
                 logger.warning("repeat-guard regeneration failed: {}", exc)
                 retry = ""

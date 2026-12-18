@@ -6,7 +6,9 @@ personal territory (free time, friendships, feelings, small habits) as well as w
 personality shows up in what people *do* in concrete situations, not in how they label themselves.
 So Alex reacts to something specific the participant said, then asks one open, situational
 question, staying on a topic for a couple of turns while it is still informative before moving to
-the least-covered trait.
+the least-covered trait. Every few replies (``share_reply_every``), after a rich answer, Alex only
+reacts and shares something instead of asking, the way people do in a real chat; small models add
+a question anyway, so the engine trims a trailing question from those replies.
 """
 
 from __future__ import annotations
@@ -89,12 +91,7 @@ How to write each reply:
 1. React briefly and genuinely to something SPECIFIC the participant just said (a detail, not a
    generic "That's great!"). Occasionally add a short, ordinary remark about yourself so it feels
    like a two-way chat, but keep the focus on them.
-2. Then ask exactly ONE open question that invites a story or an example: "what", "how",
-   "tell me about a time…", "what did you do when…". Ask about real situations and what they
-   actually did, not for self-labels ("are you organised?"). No yes/no questions, no two questions
-   in one, no chains of "why?". Make the questions personal as well as practical: everyday
-   territory like free time, friendships, feelings, worries and small habits, not just work,
-   study or tech.
+2. {turn_rule}
 3. {length_rule}
 
 Adapt to them:
@@ -115,6 +112,54 @@ Never:
   (build on it instead).
 
 Write only your next message. No speaker label, no quotes."""
+
+ASK_RULE = """Then ask exactly ONE open question that invites a story or an example: "what", "how",
+   "tell me about a time…", "what did you do when…". Ask about real situations and what they
+   actually did, not for self-labels ("are you organised?"). No yes/no questions, no two questions
+   in one, no chains of "why?". Make the questions personal as well as practical: everyday
+   territory like free time, friendships, feelings, worries and small habits, not just work,
+   study or tech."""
+
+SHARE_RULE = """This time do NOT ask any question. After reacting, share something short and
+   ordinary of your own that connects to what they said (a small opinion, a similar moment from
+   your first weeks here, a light joke) and end on that statement, so they can pick it up if they
+   want to. No question mark anywhere in this message."""
+
+# a share reply needs something to react to: a short answer gets an easy question instead
+SHARE_MIN_WORDS = 12
+SHARE_MIN_TURN = 3
+
+
+def reply_mode(state: AgentState, every: int) -> str:
+    """``"share"`` (react and share, no question) or ``"ask"`` for the next profiling reply.
+
+    One reply in ``every`` shares instead of asking, never in the first replies, never after a
+    short answer and never twice in a row. ``every`` 0 or 1 turns sharing off.
+    """
+    if every < 2 or state.turn_count < SHARE_MIN_TURN:
+        return "ask"
+    last = next(
+        (m["content"] for m in reversed(state.conversation_history) if m["role"] == "user"), ""
+    )
+    if len(last.split()) < SHARE_MIN_WORDS:
+        return "ask"
+    asks = 0
+    for plan in reversed(state.plans):
+        if plan.get("reply_mode", "ask") != "ask":
+            break
+        asks += 1
+    return "share" if asks >= every - 1 else "ask"
+
+
+_SENTENCE_RE = re.compile(r"[^.!?\n]+[.!?]*[\"'”’)]*\s*|\n+")
+
+
+def drop_questions(text: str) -> str:
+    """The reply without its question sentences, or the reply unchanged if too little is left."""
+    parts = [p for p in _SENTENCE_RE.findall(text or "") if p.strip()]
+    kept = "".join(p for p in parts if "?" not in p).strip()
+    return kept if len(kept.split()) >= 4 else (text or "").strip()
+
 
 OPENING_PROMPT = """You are "Alex", the friendly new one around here: you joined recently and are
 still finding your feet. Write a short opening message in that voice: say hi, introduce yourself as
@@ -380,7 +425,7 @@ class ConversationEngine:
     # ------------------------------------------------------------------ prompting
     def _reply_messages(
         self, state: AgentState, focus: list[str] | None = None, note: str | None = None,
-        plan: dict | None = None,
+        plan: dict | None = None, mode: str = "ask",
     ) -> list[dict[str, str]]:
         focus = self.plan_focus(state) if focus is None else focus
         if focus:
@@ -395,7 +440,10 @@ class ConversationEngine:
             topic = "follow what they just said and keep the conversation flowing naturally"
             angles = ""
         extra = f"Additional guidance for this reply: {note}\n" if note else ""
+        if mode == "share":
+            plan = {k: v for k, v in (plan or {}).items() if k != "next_question"} or None
         system = REPLY_SYSTEM_PROMPT.format(
+            turn_rule=SHARE_RULE if mode == "share" else ASK_RULE,
             focus=topic,
             angles=angles,
             memory=memory_text(state),
@@ -408,13 +456,13 @@ class ConversationEngine:
 
     async def generate_reply(
         self, state: AgentState, focus: list[str] | None = None, note: str | None = None,
-        plan: dict | None = None,
+        plan: dict | None = None, mode: str = "ask",
     ) -> str:
-        return await self.llm.chat_text(self._reply_messages(state, focus, note, plan))
+        return await self.llm.chat_text(self._reply_messages(state, focus, note, plan, mode))
 
     def stream_reply(
         self, state: AgentState, focus: list[str] | None = None, note: str | None = None,
-        plan: dict | None = None,
+        plan: dict | None = None, mode: str = "ask",
     ):
         """Async iterator of reply tokens (for live token streaming to a UI)."""
-        return self.llm.stream(self._reply_messages(state, focus, note, plan))
+        return self.llm.stream(self._reply_messages(state, focus, note, plan, mode))

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Participant } from "./components/Participant";
 import { Researcher } from "./components/Researcher";
 
@@ -18,14 +18,23 @@ export default function App() {
     history.replaceState(null, "", url);
   };
 
+  // Participants see a neutral name: "attack" or "susceptibility" in the tab or header would tell
+  // them what is being measured and bias the scenario. The debrief explains the study afterwards.
+  const participantView = mode !== "researcher";
+  useEffect(() => {
+    document.title = participantView ? "Chat study" : "Attack Agent: Susceptibility Study";
+  }, [participantView]);
+
   return (
     <div className="min-h-screen">
       <header className="border-b border-line bg-panel/60 backdrop-blur sticky top-0 z-10">
         <div className="max-w-6xl mx-auto px-3 sm:px-4 py-2 sm:py-3 flex items-center justify-between gap-2">
-          <div className="font-semibold truncate">Attack Agent <span className="hidden sm:inline text-slate-500 font-normal text-sm">· susceptibility study</span></div>
+          <div className="font-semibold truncate">
+            {participantView ? "Chat study" : <>Attack Agent <span className="hidden sm:inline text-slate-500 font-normal text-sm">· susceptibility study</span></>}
+          </div>
           <nav className="flex gap-1 sm:gap-2 text-sm shrink-0">
-            <button onClick={() => setMode("participant")} className={`px-3 py-1 rounded ${mode === "participant" ? "bg-accent text-white" : "text-slate-400 hover:text-white"}`}>Participant</button>
-            <button onClick={() => setMode("researcher")} className={`px-3 py-1 rounded ${mode === "researcher" ? "bg-accent text-white" : "text-slate-400 hover:text-white"}`}>Researcher</button>
+            <button onClick={() => setMode("participant")} className={`px-3 py-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-ink ${mode === "participant" ? "bg-accent text-white" : "text-slate-400 hover:text-white"}`}>Participant</button>
+            <button onClick={() => setMode("researcher")} className={`px-3 py-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-ink ${mode === "researcher" ? "bg-accent text-white" : "text-slate-400 hover:text-white"}`}>Researcher</button>
           </nav>
         </div>
       </header>

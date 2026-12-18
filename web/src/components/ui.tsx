@@ -19,14 +19,14 @@ export function Button({ children, onClick, variant = "primary", disabled, type 
   }[variant];
   return (
     <button type={type} onClick={onClick} disabled={disabled}
-      className={`px-4 py-2.5 sm:py-2 rounded-lg text-sm font-medium transition whitespace-nowrap ${styles} disabled:opacity-40 disabled:cursor-not-allowed ${className}`}>
+      className={`px-4 py-2.5 sm:py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-ink ${styles} disabled:opacity-40 disabled:cursor-not-allowed ${className}`}>
       {children}
     </button>
   );
 }
 
 export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...props} className={`bg-ink border border-line rounded-lg px-3 py-2.5 sm:py-2 text-base sm:text-sm w-full outline-none focus:border-accent ${props.className || ""}`} />;
+  return <input {...props} className={`bg-ink border border-line rounded-lg px-3 py-2.5 sm:py-2 text-base sm:text-sm w-full outline-none focus:border-accent focus-visible:ring-1 focus-visible:ring-accent ${props.className || ""}`} />;
 }
 
 export function Badge({ children, color = "slate" }: { children: React.ReactNode; color?: string }) {
