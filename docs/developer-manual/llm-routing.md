@@ -12,9 +12,17 @@ order: 3
 |---|---|---|
 | `agent` | chat replies and scenario messages | 0.7 |
 | `extractor` | signal extraction | 0.2 |
-| `twin` | persona simulation | 0.8 |
+| `twin` | persona simulation | 0.45 |
 | `judge` | classifying simulated and real replies | 0.2 |
 | `sim_participant` | synthetic participants | 0.7 chat, 0.2 questionnaire |
+| `planner` | the plan behind each chat reply (`engine/planner.py`) | 0.3 |
+| `embed` | embeddings for the meaning-based repeat check | n/a |
+
+`planner` borrows the `judge` routes when it has none of its own, so by default it runs on a
+different model family from the chat agent. Use a 4B model or larger: in testing, `llama3.2:3b`
+lumped unrelated questions under one topic. `embed` never gets the `fallback` chain (chat models
+cannot embed); without a usable route the repeat check compares words only. Without `deploy.yaml`
+it uses `ATTACK_AGENT_EMBED_MODEL` on the local Ollama (`ollama pull nomic-embed-text`).
 
 ## Components
 
@@ -23,7 +31,7 @@ order: 3
 | `llm/base.py` | `Provider` interface, `extract_json`, `<think>` filtering, SSE parsing |
 | `llm/providers.py` | the four adapters and `make_provider` |
 | `llm/router.py` | `Router`, `Route`, `LLMCallRecord`, health checks, fallback |
-| `llm/__init__.py` | `RoleClient`: `chat_text`, `chat_json`, `stream` for one role |
+| `llm/__init__.py` | `RoleClient`: `chat_text`, `chat_json`, `stream`, `embed` for one role |
 
 ## Provider kinds
 
@@ -38,7 +46,9 @@ order: 3
 | `anthropic` | Messages API | `https://api.anthropic.com` | prompt only |
 | `gemini` | `generateContent` | `https://generativelanguage.googleapis.com/v1beta` | JSON MIME type |
 
-Ollama requests send `think: false`, and any `<think>` block is stripped.
+Ollama requests send `think: false`, and any `<think>` block is stripped. Embeddings use Ollama's
+`/api/embed` or the OpenAI-compatible `/embeddings`; the other kinds raise an error, so the repeat
+check falls back to words.
 
 ## Dispatch
 

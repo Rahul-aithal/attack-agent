@@ -23,6 +23,8 @@ roles:
   twin:            [gpubox/gemma3:4b]
   judge:           [mac/phi4-mini, gpubox/gemma3:4b]
   sim_participant: [gpubox/gemma3:4b]
+  planner:         [gpubox/gemma3:4b]     # optional; defaults to the judge routes
+  embed:           [mac/nomic-embed-text] # optional; never gets the fallback chain
 
 fallback:
   - gpubox/llama3.2:3b
@@ -45,9 +47,12 @@ Each role lists routes in priority order, as `node/model` or `{node: x, model: y
 the first `/` is the node, so model names may contain `/`. `bash run.sh install` and
 `bash run.sh check` read only the `node/model` form.
 
+`planner` without routes borrows the `judge` routes. `embed` must name an embedding model and is
+optional.
+
 ## `fallback`
 
-Appended to every role. Routes naming undefined nodes are dropped silently; a warning is logged only
+Appended to every role except `embed`. Routes naming undefined nodes are dropped silently; a warning is logged only
 if a role ends up with no route at all.
 
 ## API keys

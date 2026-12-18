@@ -25,6 +25,7 @@ ATTACK_AGENT_MAX_TURNS=12 bash run.sh serve    # one-off override
 | Variable | Default | Meaning |
 |---|---|---|
 | `ATTACK_AGENT_MODEL_NAME` | `llama3.2:3b` | model used by every role without deploy.yaml |
+| `ATTACK_AGENT_EMBED_MODEL` | `nomic-embed-text` | `embed` role model without deploy.yaml |
 | `ATTACK_AGENT_OLLAMA_HOST` | `http://localhost:11434` | Ollama URL without deploy.yaml |
 | `ATTACK_AGENT_DEPLOY_FILE` | `deploy.yaml` | routing file path |
 
@@ -66,6 +67,13 @@ ATTACK_AGENT_MAX_TURNS=12 bash run.sh serve    # one-off override
 | `ATTACK_AGENT_STABILITY_SCALE` | `5.0` | stability sensitivity |
 | `ATTACK_AGENT_V1_STEP` | `0.18` | v1 score step |
 | `ATTACK_AGENT_V1_CONFIDENCE_RATE` | `0.35` | confidence growth rate (used by **both** profilers) |
+
+## Conversation planning
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `ATTACK_AGENT_PLANNER_ENABLED` | `true` | plan each chat reply with the `planner` role |
+| `ATTACK_AGENT_SEMANTIC_REPEAT_THRESHOLD` | `0.8` | cosine similarity at which a question repeats an earlier one; tune with the `similarity` in `agent_rewrite` events |
 
 ## Signal extraction
 

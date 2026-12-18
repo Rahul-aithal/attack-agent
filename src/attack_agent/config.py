@@ -20,6 +20,8 @@ class Settings(BaseSettings):
 
     # ---- single-machine defaults (used when deploy.yaml is absent) ----
     model_name: str = "llama3.2:3b"
+    # embedding model for the "embed" role (meaning-based repeat check); `ollama pull` it
+    embed_model: str = "nomic-embed-text"
     ollama_host: str = "http://localhost:11434"
     deploy_file: Path = Path("deploy.yaml")
 
@@ -56,6 +58,13 @@ class Settings(BaseSettings):
     # v1 (legacy, kept for ablation)
     v1_step: float = 0.18
     v1_confidence_rate: float = 0.35
+
+    # ---- conversation planning ----
+    # Before each profiling reply the "planner" role writes a plan (known facts, covered topics,
+    # goal, question idea, reasoning) that Alex follows and the dashboard shows.
+    planner_enabled: bool = True
+    # cosine similarity at which a new question counts as a repeat of an earlier one (embeddings)
+    semantic_repeat_threshold: float = 0.8
 
     # ---- signal extraction ----
     extractor_mode: Literal["llm", "keyword"] = "llm"

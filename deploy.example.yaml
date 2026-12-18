@@ -50,6 +50,10 @@ roles:
     - gpubox/gemma3:4b
   sim_participant:  # synthetic participants for evaluation
     - gpubox/gemma3:4b
+  planner:          # plans each chat reply; shown to researchers. Omit to use the judge's routes.
+    - gpubox/gemma3:4b      # a 3B model is too weak to plan well
+  embed:            # embeddings for the meaning-based repeat check (optional; no fallback)
+    - mac/nomic-embed-text
 
 # Appended to every role as a last resort (e.g. if the Windows laptop drops off the hotspot).
 fallback:

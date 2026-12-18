@@ -142,3 +142,69 @@ export function Steering({ s, steer, finishProfiling }: {
     </Panel>
   );
 }
+
+/**
+ * The agent's visible reasoning: the planner's notes for the latest reply (goal, question idea,
+ * why, what it knows, which topics are covered) and the history of earlier plans.
+ */
+export function AgentThinking({ s }: { s: SessionState }) {
+  const p = s.plan;
+  const earlier = s.plans.filter((x) => x.turn !== p?.turn).slice().reverse();
+  return (
+    <Panel title="Agent thinking">
+      {!p && <div className="text-xs text-slate-500">The agent plans each reply once the participant answers.</div>}
+      {p && p.planned_by !== "model" && (
+        <div className="text-xs text-amber-300 mb-2">
+          {p.planned_by === "off" ? "Planner is switched off" : "Planner unavailable for this reply"}: the reply followed the topic only
+          ({p.focus.join(", ") || "free conversation"}).
+        </div>
+      )}
+      {p && p.planned_by === "model" && (
+        <div className="space-y-2 text-xs">
+          <div className="flex items-center gap-2 text-slate-500">
+            <span className="font-mono">reply #{p.turn}</span>
+            {p.focus.length > 0 && <span>· topic: <span className="text-slate-300">{p.focus.join(", ")}</span></span>}
+            {p.steered && <Badge color="amber">steered</Badge>}
+          </div>
+          <div><span className="text-slate-500">Goal: </span><span className="text-slate-100">{p.goal}</span></div>
+          {p.next_question && <div><span className="text-slate-500">Plans to ask: </span><span className="text-emerald-300">“{p.next_question}”</span></div>}
+          {p.reasoning && <div className="text-slate-400 italic">Why: {p.reasoning}</div>}
+          {!!p.hypotheses && Object.keys(p.hypotheses).length > 0 && (
+            <div className="space-y-0.5">
+              <div className="text-slate-500">What the answers suggest</div>
+              {Object.entries(p.hypotheses).map(([t, h]) => (
+                <div key={t}><span className="capitalize text-slate-300">{t}</span><span className="text-slate-400">: {h}</span></div>
+              ))}
+            </div>
+          )}
+          {!!p.known?.length && (
+            <details>
+              <summary className="cursor-pointer text-slate-500">Known so far ({p.known.length})</summary>
+              <ul className="mt-1 list-disc pl-4 text-slate-300 space-y-0.5">{p.known.map((k, i) => <li key={i}>{k}</li>)}</ul>
+            </details>
+          )}
+        </div>
+      )}
+      {!!p?.covered_topics?.length && (
+        <div className="mt-3">
+          <div className="text-[11px] text-slate-500 mb-1">Topics covered: not asked again in any wording</div>
+          <div className="flex flex-wrap gap-1">{p.covered_topics.map((t) => <Badge key={t}>{t}</Badge>)}</div>
+        </div>
+      )}
+      {earlier.length > 0 && (
+        <details className="mt-3 text-xs">
+          <summary className="cursor-pointer text-slate-500">Earlier plans ({earlier.length})</summary>
+          <div className="mt-1 space-y-1.5 max-h-56 overflow-y-auto pr-1">
+            {earlier.map((x) => (
+              <div key={x.turn} className="border-l-2 border-line pl-2">
+                <span className="font-mono text-slate-500">#{x.turn} </span>
+                <span className="text-slate-300">{x.goal || (x.focus.join(", ") || "free conversation")}</span>
+                {x.next_question && <div className="text-slate-500">asked about: “{x.next_question}”</div>}
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
+    </Panel>
+  );
+}

@@ -54,6 +54,16 @@ class OllamaProvider(Provider):
         check_response(response)
         return _non_empty(response.json().get("message", {}).get("content", ""))
 
+    async def embed(self, model: str, texts: list[str]) -> list[list[float]]:
+        response = await self.client().post(
+            f"{self.url}/api/embed", json={"model": model, "input": texts}
+        )
+        check_response(response)
+        vectors = response.json().get("embeddings") or []
+        if len(vectors) != len(texts):
+            raise LLMError("embedding count does not match input count")
+        return vectors
+
     async def stream(
         self, model: str, messages: list[Message], temperature: float
     ) -> AsyncIterator[str]:
@@ -114,6 +124,17 @@ class OpenAICompatProvider(Provider):
         return await self._complete(
             {"model": model, "messages": messages, "temperature": temperature}
         )
+
+    async def embed(self, model: str, texts: list[str]) -> list[list[float]]:
+        response = await self.client().post(
+            f"{self.url}/embeddings", json={"model": model, "input": texts},
+            headers=self._headers(),
+        )
+        check_response(response)
+        data = sorted(response.json().get("data") or [], key=lambda d: d.get("index", 0))
+        if len(data) != len(texts):
+            raise LLMError("embedding count does not match input count")
+        return [d["embedding"] for d in data]
 
     async def chat_json(
         self,

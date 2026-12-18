@@ -849,3 +849,148 @@ def test_real_and_twin_judging_share_outcome_definitions():
 
     assert "{definitions}" in EVAL_PROMPT and "{definitions}" in JUDGE_PROMPT
     assert "Classify decisively" in OUTCOME_DEFINITIONS
+
+
+# ---------------------------------------------------------------- planner + meaning-based repeats
+class _StubEmbedder:
+    """Vectors by subject: anything about songs/music points the same way."""
+
+    def __init__(self, fail: bool = False):
+        self.fail, self.calls = fail, 0
+
+    async def embed(self, texts):
+        self.calls += 1
+        if self.fail:
+            raise RuntimeError("model not found")
+        out = []
+        for t in texts:
+            t = t.lower()
+            out.append([1.0, 0.1, 0.0] if ("song" in t or "music" in t) else
+                       [0.0, 1.0, 0.0] if "weekend" in t else [0.0, 0.0, 1.0])
+        return out
+
+
+def _asked(state: AgentState, question: str, answer: str = "ok") -> None:
+    state.memory.append({"turn": len(state.memory) + 1, "topic": None, "question": question,
+                         "answer": answer})
+
+
+@pytest.mark.asyncio
+async def test_repeat_checker_catches_the_same_question_in_other_words():
+    from attack_agent.engine.conversation import RepeatChecker, find_repeat
+
+    state = AgentState(session_id="t")
+    _asked(state, "What's your favourite song right now?")
+    reply = "Nice! What kind of music do you like?"
+    assert find_repeat(reply, state) is None  # no shared topic word: the old check missed it
+    hit = await RepeatChecker(_StubEmbedder(), threshold=0.8).find(reply, state)
+    assert hit and hit["method"] == "meaning"
+    assert hit["question"] == "What's your favourite song right now?"
+    assert await RepeatChecker(_StubEmbedder()).find("What did you do last weekend?", state) is None
+
+
+@pytest.mark.asyncio
+async def test_repeat_checker_caches_and_falls_back_to_words_without_embeddings():
+    from attack_agent.engine.conversation import RepeatChecker
+
+    state = AgentState(session_id="t")
+    _asked(state, "What's your favourite song right now?")
+    emb = _StubEmbedder()
+    checker = RepeatChecker(emb)
+    await checker.find("What music do you like?", state)
+    await checker.find("What music do you like?", state)
+    assert emb.calls == 1  # both questions cached after the first call
+
+    broken = RepeatChecker(_StubEmbedder(fail=True))
+    assert await broken.find("What music do you like?", state) is None
+    assert broken.enabled is False  # stops paying for a missing model every turn
+    words = await broken.find("What's your favourite song right now?", state)
+    assert words and words["method"] == "words"
+
+
+class _RecordingAgent(FakeProvider):
+    def __init__(self, name):
+        super().__init__(name)
+        self.prompts: list[str] = []
+
+    async def chat_text(self, model, messages, temperature):
+        self.prompts.append(" ".join(m["content"] for m in messages))
+        return await super().chat_text(model, messages, temperature)
+
+
+@pytest.mark.asyncio
+async def test_planner_reasoning_reaches_the_reply_prompt_and_the_dashboard(tmp_path):
+    settings = Settings(min_turns=3, max_turns=3, health_cache_seconds=0, output_dir=tmp_path,
+                        questionnaire_enabled=False, stopping_rule=False)
+    agent, other = _RecordingAgent("agent"), FakeProvider("other")
+    roles = {r: [Route("other", "m")] for r in ["extractor", "twin", "judge", "sim_participant"]}
+    roles["agent"] = [Route("agent", "m")]
+    router = Router({"agent": agent, "other": other}, roles, settings)
+    assert router.roles["planner"] == router.roles["judge"]  # borrows the judge's model
+    engine = SessionEngine(router, settings=settings)
+    plans = []
+    async for event in engine.events():
+        if event["type"] == "agent_plan":
+            plans.append(event)
+        elif event["type"] == "await_message":
+            engine.submit_message("went hiking with friends at the weekend")
+    assert plans and plans[0]["planned_by"] == "model"
+    assert plans[0]["goal"] == "learn how they handle deadlines"
+    assert plans[0]["reasoning"] and plans[0]["hypotheses"] == {"extraversion": "goes out with friends"}
+    # one label per answered question; the same subject again is not added twice
+    assert plans[0]["last_topic"] == "Weekend" and plans[0]["covered_topics"] == ["Weekend"]
+    assert engine.state.covered_topics == ["Weekend"]
+    assert engine.state.memory[0]["subject"] == "Weekend"
+    assert len(engine.state.plans) == len(plans)
+    reply_prompts = [p for p in agent.prompts if "Topics already covered" in p]
+    assert reply_prompts, "the plan must be in Alex's prompt"
+    assert "ask about exam week" in reply_prompts[0]
+    assert "Topics already covered (never ask about these again, in ANY wording; a follow-up on " \
+        "a new detail they just gave is fine): Weekend" in reply_prompts[0]
+
+
+@pytest.mark.asyncio
+async def test_a_failing_planner_never_blocks_the_reply(tmp_path):
+    settings = Settings(min_turns=2, max_turns=2, health_cache_seconds=0, output_dir=tmp_path,
+                        questionnaire_enabled=False, stopping_rule=False)
+    good, bad = FakeProvider("good"), FakeProvider("bad", fail=True)
+    roles = {r: [Route("good", "m")] for r in ["agent", "extractor", "twin", "judge",
+                                                "sim_participant"]}
+    roles["planner"] = [Route("bad", "m")]
+    engine = SessionEngine(Router({"good": good, "bad": bad}, roles, settings), settings=settings)
+    plans, phase, replies = [], "", 0
+    async for event in engine.events():
+        if event["type"] == "phase_change":
+            phase = event["phase"]
+        elif event["type"] == "agent_plan":
+            plans.append(event)
+        elif event["type"] == "agent_message" and phase == "profiling":
+            replies += 1
+        elif event["type"] == "await_message":
+            engine.submit_message("not much, just work")
+    assert plans and all(p["planned_by"] == "unavailable" for p in plans)
+    assert replies >= 2  # opening + a reply despite the planner being down
+
+
+def test_merge_topics_ignores_case_and_keeps_order():
+    from attack_agent.engine.planner import merge_topics
+
+    assert merge_topics(["Music taste", "weekend"], ["music taste", "exams"]) == [
+        "Music taste", "weekend", "exams"]
+
+
+@pytest.mark.asyncio
+async def test_router_embeds_without_the_chat_fallback():
+    class Embedding(FakeProvider):
+        async def embed(self, model, texts):
+            return [[float(len(t))] for t in texts]
+
+    router = Router.from_config({
+        "nodes": {"a": {"kind": "ollama", "url": "http://a"}},
+        "fallback": ["a/chat-model"],
+        "roles": {"embed": ["a/nomic-embed-text"], "judge": ["a/judge-model"]},
+    }, Settings(health_cache_seconds=0))
+    assert [r.model for r in router.roles["embed"]] == ["nomic-embed-text"]
+    assert [r.model for r in router.roles["planner"]] == ["judge-model", "chat-model"]
+    router.nodes["a"] = Embedding("a")
+    assert await router.embed("embed", ["hi", "hello"]) == [[2.0], [5.0]]

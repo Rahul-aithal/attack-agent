@@ -53,6 +53,11 @@ class AgentState(BaseModel):
     # (trait) it was exploring. Fed back to the agent so it builds on answers instead of asking
     # again; stored with the session and shown in reports.
     memory: list[dict] = Field(default_factory=list)
+    # The planner's notes, one per profiling reply ({"turn", "goal", "next_question", "known",
+    # "covered_topics", "hypotheses", "reasoning", ...}), and the running list of topics covered
+    # (different wordings of one subject count once). Shown to researchers, never to participants.
+    plans: list[dict] = Field(default_factory=list)
+    covered_topics: list[str] = Field(default_factory=list)
     # which example angles (per trait) have already been suggested, so they are not reused
     used_angles: dict[str, list[int]] = Field(default_factory=dict)
     # ---- resume support (the session is checkpointed to outputs/checkpoints/<id>.json) ----

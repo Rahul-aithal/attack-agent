@@ -17,7 +17,7 @@ A single-page React app in `web/`, served in production by FastAPI from `web/dis
 | `components/Participant.tsx` | consent, chat, questionnaire, debrief |
 | `components/Researcher.tsx` | home dashboard and live session screen |
 | `components/SessionView.tsx` | phase stepper and profiling progress |
-| `components/Steering.tsx` | transcript, memory, steering |
+| `components/Steering.tsx` | transcript, memory, steering, agent thinking (the planner's live plan) |
 | `components/Monitor.tsx` | machines and model activity |
 | `components/History.tsx` | previous sessions |
 | `components/charts.tsx` | radar and convergence charts |

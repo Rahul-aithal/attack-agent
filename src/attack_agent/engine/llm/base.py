@@ -151,6 +151,10 @@ class Provider(ABC):
     @abstractmethod
     def stream(self, model: str, messages: list[Message], temperature: float) -> AsyncIterator[str]: ...
 
+    async def embed(self, model: str, texts: list[str]) -> list[list[float]]:
+        """One embedding vector per text. Adapters with an embeddings endpoint override this."""
+        raise LLMError(f"{self.kind} nodes do not provide embeddings")
+
     @abstractmethod
     async def list_models(self) -> list[str]: ...
 

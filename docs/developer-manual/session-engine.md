@@ -63,8 +63,9 @@ The `consent` phase records consent automatically; collecting it is the client's
 2. `ReActLoop.observe`: extract signals.
 3. `ReActLoop.reason`: update the profile and stability.
 4. `ProfileValidator.evaluate`: check the stop rule.
-5. Unless this was the last turn, plan a focus, stream a reply, and rewrite once if it repeats an
-   earlier question.
+5. Unless this was the last turn, plan a focus, ask the planner for a plan (emitted as
+   `agent_plan`), stream a reply that follows it, and rewrite once if it repeats an earlier
+   question in the same words or the same meaning.
 6. Log the turn, emit `profile`, checkpoint.
 
 `turn_count` counts participant replies, including replies during the scenario.

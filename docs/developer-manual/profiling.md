@@ -15,12 +15,31 @@ instructions, not an enforced filter.
 | Behaviour | Rule |
 |---|---|
 | Topic planning | none after the first reply; then stay on a trait for up to 2 replies while its confidence is below 0.55, else move to the least-covered trait |
+| Planner | before each reply the `planner` role labels the question just answered, notes known facts and per-trait hypotheses, and proposes a goal and a fresh question with its reasoning; see below |
 | Angles | `TRAIT_ANGLES`: example angles per trait, each suggested once |
 | Length | 1–3 sentences; under 30 words on phones |
-| History | last 10 messages plus up to 20 memory entries |
-| Repeat guard | question similarity ≥ 0.5 triggers one regeneration |
+| History | last 10 messages, up to 20 memory entries, and the covered topics |
+| Repeat guard | shared-word similarity ≥ 0.5, or embedding cosine ≥ `semantic_repeat_threshold` (0.8), triggers one regeneration |
 | Emojis | removed unless the participant uses them |
 | Total failure | rotating stock replies |
+
+### Planner (`engine/planner.py`)
+
+The plan is the agent's visible reasoning. It goes into Alex's prompt ("your plan for this reply",
+"topics already covered, never ask again in any wording") and to researchers as `agent_plan`;
+it is stored in `AgentState.plans` and the session snapshot. Each turn the planner labels only
+the **newest** question (`last_topic`, reusing an earlier label for the same subject), which is
+added to `AgentState.covered_topics` and the memory entry's `subject`. Asked to relabel the whole
+history, 3–4B models invented topics and dropped others. If the planner fails, `planned_by` is
+`unavailable` and the reply is written as before.
+
+### Repeat guard
+
+`RepeatChecker` (`conversation.py`) compares each question in a draft with every earlier question,
+first by shared words and then by meaning using the `embed` role, with embeddings cached per
+question. Shared words miss rewordings such as "what's your favourite song?" and "what music do you
+like?"; embeddings catch them. If embedding fails once, the checker switches to words for the rest
+of the session.
 
 ## Signal extraction (`engine/signal_extractor.py`)
 

@@ -410,6 +410,8 @@ class SessionManager:
                         **(meta.get("config") or {}),
                         "device": engine.state.device,
                         "memory": engine.state.memory,
+                        "plans": engine.state.plans,
+                        "covered_topics": engine.state.covered_topics,
                         "twin": (
                             {
                                 "source": engine.state.twin_prediction.source,

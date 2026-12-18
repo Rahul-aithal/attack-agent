@@ -26,9 +26,10 @@ from typing import Any
 from loguru import logger
 
 from attack_agent.config import Settings, get_settings
-from attack_agent.engine.conversation import extract_questions, find_repeat
+from attack_agent.engine.conversation import RepeatChecker, extract_questions
 from attack_agent.engine.evaluator import OutcomeEvaluator
 from attack_agent.engine.llm import RoleClient, Router, current_session_id
+from attack_agent.engine.planner import ConversationPlanner, merge_topics
 from attack_agent.engine.questionnaire import questionnaire_items, score_responses
 from attack_agent.engine.simulator import ScenarioSimulator
 from attack_agent.engine.strategy_selector import select_principle
@@ -78,6 +79,11 @@ class SessionEngine:
             # the twin replays the same exchange the participant gets (request + follow-ups)
             max_exchanges=self.settings.scenario_max_exchanges,
             sender=self.settings.scenario_sender,
+        )
+        self.planner = ConversationPlanner(RoleClient(router, "planner"))
+        self.repeats = RepeatChecker(
+            RoleClient(router, "embed") if router.roles.get("embed") else None,
+            threshold=self.settings.semantic_repeat_threshold,
         )
 
         # Events fan out to every subscriber (participant socket, researcher dashboard, CLI);
@@ -258,6 +264,9 @@ class SessionEngine:
                 await self._emit("agent_message", text=log.message)
         for entry in s.memory:
             self._publish({"type": "memory", "session_id": self.session_id, **entry})
+        if s.plans:
+            self._publish({"type": "agent_plan", "session_id": self.session_id, "resumed": True,
+                           **s.plans[-1], "covered_topics": s.covered_topics})
         if s.turn_count:
             await self._profile_event()
         if s.twin_prediction:
@@ -265,6 +274,7 @@ class SessionEngine:
             await self._emit(
                 "twin_prediction", predicted_outcome=p.predicted_outcome.value,
                 confidence=round(p.prediction_confidence, 3),
+                first_reaction=p.first_reaction.value if p.first_reaction else None,
                 principles=[x.value for x in p.principles_used], reasoning=p.reasoning,
                 source=p.source, samples=p.samples,
             )
@@ -805,17 +815,27 @@ class SessionEngine:
         focus = (steer or {}).get("focus") or auto_focus
         note = (steer or {}).get("note")
         conv.commit_focus(focus, state)
-        await self._emit(
-            "agent_plan",
-            turn=state.turn_count,
-            focus=focus,
-            auto_focus=auto_focus,
-            note=note,
-            steered=bool(steer),
-        )
+        # The planner's visible reasoning: what is known, what is covered, what to ask and why.
+        plan = await self.planner.plan(state, focus, note) if self.settings.planner_enabled else None
+        if plan and plan.get("last_topic"):
+            state.covered_topics = merge_topics(state.covered_topics, [plan["last_topic"]])
+            if state.memory:
+                state.memory[-1]["subject"] = plan["last_topic"]
+        record = {
+            "turn": state.turn_count,
+            "focus": focus,
+            "auto_focus": auto_focus,
+            "note": note,
+            "steered": bool(steer),
+            "planned_by": "model" if plan else ("off" if not self.settings.planner_enabled
+                                                else "unavailable"),
+            **(plan or {}),
+        }
+        state.plans.append(record)
+        await self._emit("agent_plan", **{**record, "covered_topics": state.covered_topics})
         parts: list[str] = []
         try:
-            async for token in conv.stream_reply(state, focus, note):
+            async for token in conv.stream_reply(state, focus, note, plan):
                 parts.append(token)
                 await self._emit("agent_token", token=token)
         except Exception as exc:
@@ -824,27 +844,30 @@ class SessionEngine:
         text = clean_reply("".join(parts))
         if not text:
             try:
-                text = clean_reply(await conv.generate_reply(state, focus, note))
+                text = clean_reply(await conv.generate_reply(state, focus, note, plan))
             except Exception as exc:
                 logger.warning("reply generation failed on every route: {}", exc)
-        # Repeat guard: if the reply re-asks an earlier question, regenerate once naming it.
-        repeated = find_repeat(text, state) if text else None
-        if repeated:
+        # Repeat guard: if the reply re-asks an earlier question (same words or same meaning),
+        # regenerate once naming it.
+        hit = await self.repeats.find(text, state) if text else None
+        if hit:
+            repeated = hit["question"]
             retry_note = (
-                f"Your previous draft repeated a question you already asked (\"{repeated}\"). "
-                "Ask about something new that is not in the list of questions already asked."
+                f"Your previous draft repeated a question you already asked (\"{repeated}\"), "
+                "or asked the same thing in other words. Ask about a subject that is not covered yet."
             )
             try:
-                retry = clean_reply(
-                    await conv.generate_reply(state, focus, f"{note} {retry_note}" if note else retry_note)
-                )
+                retry = clean_reply(await conv.generate_reply(
+                    state, focus, f"{note} {retry_note}" if note else retry_note, plan
+                ))
             except Exception as exc:
                 logger.warning("repeat-guard regeneration failed: {}", exc)
                 retry = ""
-            still = find_repeat(retry, state) if retry else repeated
+            still = await self.repeats.find(retry, state) if retry else hit
             await self._emit(
                 "agent_rewrite", turn=state.turn_count, repeated=repeated, draft=text,
-                fixed=bool(retry and not still),
+                fixed=bool(retry and not still), similarity=hit["similarity"],
+                method=hit["method"],
             )
             if retry and not still:
                 text = retry

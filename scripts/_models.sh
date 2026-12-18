@@ -5,6 +5,7 @@
 #   route <role|fallback> <node> <model>
 # It reads the layout of deploy.example.yaml: routes written as node/model, in block or [..] lists.
 
+# chat roles that need a route; "planner" borrows the judge's routes and "embed" is optional
 ROLES="agent extractor twin judge sim_participant"
 
 # setting NAME DEFAULT: from the shell, then .env, then the default
@@ -25,6 +26,7 @@ list_models() {
         model="$(setting ATTACK_AGENT_MODEL_NAME llama3.2:3b)"
         echo "node local ollama $(setting ATTACK_AGENT_OLLAMA_HOST http://localhost:11434)"
         for role in $ROLES; do echo "route $role local $model"; done
+        echo "route embed local $(setting ATTACK_AGENT_EMBED_MODEL nomic-embed-text)"
         return
     fi
     awk '

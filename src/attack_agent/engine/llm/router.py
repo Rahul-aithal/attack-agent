@@ -34,7 +34,12 @@ from attack_agent.engine.llm.base import (
 )
 from attack_agent.engine.llm.providers import make_provider
 
-ROLES = ("agent", "extractor", "twin", "judge", "sim_participant")
+ROLES = ("agent", "extractor", "twin", "judge", "sim_participant", "planner", "embed")
+# Roles that borrow another role's routes when they have none of their own: the planner runs on
+# the judge's model (a different family from the chat agent, and usually a different machine).
+ROLE_DEFAULTS = {"planner": "judge"}
+# Roles that need a special model kind, so the chat fallback chain is never appended to them.
+NO_FALLBACK_ROLES = {"embed"}
 HEALTH_FAILS_TO_DOWN = 2
 
 
@@ -103,6 +108,9 @@ class Router:
         self.settings = settings or get_settings()
         self.nodes = nodes
         self.roles = {role: list(roles.get(role, [])) for role in ROLES}
+        for role, borrow in ROLE_DEFAULTS.items():
+            if not self.roles[role]:
+                self.roles[role] = list(self.roles[borrow])
         self._health: dict[str, tuple[bool, float]] = {}
         # consecutive failed health checks per node: one slow reply on a phone hotspot must not
         # take a node out of rotation, so a node counts as down only after HEALTH_FAILS_TO_DOWN.
@@ -127,7 +135,9 @@ class Router:
             "ollama", "local", settings.ollama_host, timeout=settings.request_timeout
         )
         route = Route("local", settings.model_name)
-        return cls({"local": default}, {role: [route] for role in ROLES}, settings)
+        roles = {role: [route] for role in ROLES}
+        roles["embed"] = [Route("local", settings.embed_model)]
+        return cls({"local": default}, roles, settings)
 
     @classmethod
     def from_config(cls, config: dict, settings: Settings | None = None) -> Router:
@@ -154,11 +164,15 @@ class Router:
         roles: dict[str, list[Route]] = {}
         for role in ROLES:
             raw = roles_cfg.get(role) or []
-            routes = [Route.parse(r) for r in raw] + fallback
+            if not raw and role in ROLE_DEFAULTS:
+                continue  # filled from the borrowed role in __init__
+            routes = [Route.parse(r) for r in raw]
+            if role not in NO_FALLBACK_ROLES:
+                routes += fallback
             # keep only routes whose node is defined
             routes = [r for r in routes if r.node in nodes]
             roles[role] = routes
-        missing = [role for role in ROLES if not roles[role]]
+        missing = [role for role in roles if not roles[role] and role not in NO_FALLBACK_ROLES]
         if missing:
             logger.warning("roles with no usable route: {}", missing)
         return cls(nodes, roles, settings)
@@ -317,6 +331,25 @@ class Router:
                 last_error = exc
                 self._mark_failed(route.node, exc)
                 self._record(role, route, "text", start, False, None, str(exc)[:200], call_id)
+                logger.warning("route {} failed for role {}: {}", route, role, exc)
+        raise RoutingError(f"all routes failed for role '{role}': {last_error}")
+
+    async def embed(self, role: str, texts: list[str]) -> list[list[float]]:
+        last_error: Exception | None = None
+        for route in self._routes(role):
+            if not await self.node_healthy(route.node):
+                self._skip(role, route, "embed")
+                continue
+            start, call_id = self._begin(role, route, "embed")
+            try:
+                vectors = await self.nodes[route.node].embed(route.model, texts)
+                self._record(role, route, "embed", start, True, None, None, call_id)
+                return vectors
+            except Exception as exc:
+                last_error = exc
+                if "do not provide embeddings" not in str(exc):
+                    self._mark_failed(route.node, exc)  # an unsupported kind is not a failure
+                self._record(role, route, "embed", start, False, None, str(exc)[:200], call_id)
                 logger.warning("route {} failed for role {}: {}", route, role, exc)
         raise RoutingError(f"all routes failed for role '{role}': {last_error}")
 

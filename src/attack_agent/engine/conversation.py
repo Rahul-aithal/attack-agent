@@ -103,7 +103,7 @@ Adapt to them:
 - If they ask you something, answer it briefly and naturally first.
 - If they seem uncomfortable or deflect, drop the topic and move on lightly.
 
-{memory}
+{memory}{plan}
 Topic for this reply: {focus}
 {angles}{note}
 Never:
@@ -221,6 +221,93 @@ def _engagement_rule(state: AgentState) -> str:
     return "Follow up on what they said if it is interesting; otherwise move to the topic below."
 
 
+def plan_text(plan: dict | None, state: AgentState) -> str:
+    """The planner's notes for this reply, plus every topic already covered (in any wording)."""
+    lines = []
+    covered = state.covered_topics or (plan or {}).get("covered_topics") or []
+    if covered:
+        lines.append(
+            "Topics already covered (never ask about these again, in ANY wording; a follow-up on a "
+            "new detail they just gave is fine): " + ", ".join(covered)
+        )
+    if plan:
+        if plan.get("goal"):
+            lines.append(f"Your plan for this reply: {plan['goal']}")
+        if plan.get("next_question"):
+            lines.append(
+                f"Question idea (adapt it to the flow, keep your voice): {plan['next_question']}"
+            )
+    return ("\n".join(lines) + "\n") if lines else ""
+
+
+def earlier_questions(state: AgentState) -> list[str]:
+    """Every question the agent asked before the reply being checked."""
+    seen: dict[str, None] = {}
+    for q in [m["question"] for m in state.memory] + [
+        q for m in state.conversation_history[:-1] if m["role"] == "assistant"
+        for q in extract_questions(m["content"])
+    ]:
+        seen.setdefault(q, None)
+    return list(seen)
+
+
+def _cosine(a: list[float], b: list[float]) -> float:
+    dot = sum(x * y for x, y in zip(a, b, strict=False))
+    na = sum(x * x for x in a) ** 0.5
+    nb = sum(y * y for y in b) ** 0.5
+    return dot / (na * nb) if na and nb else 0.0
+
+
+class RepeatChecker:
+    """Finds a reply question that repeats an earlier one: first by shared words, then by meaning
+    (embeddings from the ``embed`` role), so "what's your favourite song?" matches "what music
+    do you like?" although they share no topic word. Embeddings are cached per question; if the
+    embed role is unavailable the checker falls back to words only and stops trying."""
+
+    def __init__(self, embed_llm=None, threshold: float = 0.8):
+        self.embed_llm = embed_llm
+        self.threshold = threshold
+        self.enabled = embed_llm is not None
+        self._cache: dict[str, list[float]] = {}
+
+    async def _vectors(self, texts: list[str]) -> dict[str, list[float]] | None:
+        missing = [t for t in dict.fromkeys(texts) if t not in self._cache]
+        if missing:
+            try:
+                # nomic-embed-text expects a task prefix; other models just see a short preamble
+                vectors = await self.embed_llm.embed([f"clustering: {t}" for t in missing])
+            except Exception as exc:
+                from loguru import logger
+
+                logger.warning("embeddings unavailable, repeat check uses words only: {}", exc)
+                self.enabled = False
+                return None
+            self._cache.update(zip(missing, vectors, strict=True))
+        return {t: self._cache[t] for t in texts}
+
+    async def find(self, reply: str, state: AgentState) -> dict | None:
+        """``{"question", "similarity", "method"}`` for the earlier question repeated, or None."""
+        earlier = earlier_questions(state)
+        new = extract_questions(reply)
+        best: dict | None = None
+        for q in new:
+            for old in earlier:
+                sim = question_similarity(q, old)
+                if sim >= REPEAT_THRESHOLD and (best is None or sim > best["similarity"]):
+                    best = {"question": old, "similarity": round(sim, 3), "method": "words"}
+        if best or not (self.enabled and new and earlier):
+            return best
+        vectors = await self._vectors(new + earlier)
+        if vectors is None:
+            return None
+        for q in new:
+            for old in earlier:
+                sim = _cosine(vectors[q], vectors[old])
+                if sim >= self.threshold and (best is None or sim > best["similarity"]):
+                    best = {"question": old, "similarity": round(sim, 3), "method": "meaning"}
+        return best
+
+
 def memory_text(state: AgentState, limit: int = 20) -> str:
     """'What you already know': each question asked so far with the answer given."""
     if not state.memory:
@@ -292,7 +379,8 @@ class ConversationEngine:
 
     # ------------------------------------------------------------------ prompting
     def _reply_messages(
-        self, state: AgentState, focus: list[str] | None = None, note: str | None = None
+        self, state: AgentState, focus: list[str] | None = None, note: str | None = None,
+        plan: dict | None = None,
     ) -> list[dict[str, str]]:
         focus = self.plan_focus(state) if focus is None else focus
         if focus:
@@ -311,6 +399,7 @@ class ConversationEngine:
             focus=topic,
             angles=angles,
             memory=memory_text(state),
+            plan=plan_text(plan, state),
             note=extra,
             length_rule=length_rule(state.device),
             engagement_rule=_engagement_rule(state),
@@ -318,12 +407,14 @@ class ConversationEngine:
         return [{"role": "system", "content": system}] + state.conversation_history[-10:]
 
     async def generate_reply(
-        self, state: AgentState, focus: list[str] | None = None, note: str | None = None
+        self, state: AgentState, focus: list[str] | None = None, note: str | None = None,
+        plan: dict | None = None,
     ) -> str:
-        return await self.llm.chat_text(self._reply_messages(state, focus, note))
+        return await self.llm.chat_text(self._reply_messages(state, focus, note, plan))
 
     def stream_reply(
-        self, state: AgentState, focus: list[str] | None = None, note: str | None = None
+        self, state: AgentState, focus: list[str] | None = None, note: str | None = None,
+        plan: dict | None = None,
     ):
         """Async iterator of reply tokens (for live token streaming to a UI)."""
-        return self.llm.stream(self._reply_messages(state, focus, note))
+        return self.llm.stream(self._reply_messages(state, focus, note, plan))

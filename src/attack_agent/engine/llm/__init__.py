@@ -56,6 +56,9 @@ class RoleClient:
     ) -> AsyncIterator[str]:
         return self.router.stream(self.role, messages, temperature)
 
+    async def embed(self, texts: list[str]) -> list[list[float]]:
+        return await self.router.embed(self.role, texts)
+
 
 __all__ = [
     "LLMError",

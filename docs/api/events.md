@@ -34,9 +34,9 @@ Every engine event has `type` and `session_id`.
 | `trait_update` | `trait`, `delta` | score change |
 | `profile` | `turn`, `traits`, `stability`, `avg_confidence`, `progress` | profile snapshot |
 | `profiling_end` | `reason` (`stop_rule`, `max_turns`, `time_limit`, `researcher`), `replies`, `seconds` | the profiling chat ended |
-| `agent_plan` | `turn`, `focus`, `auto_focus`, `note`, `steered` | topic of the next reply |
+| `agent_plan` | `turn`, `focus`, `auto_focus`, `note`, `steered`, `planned_by`, and when the planner ran `goal`, `next_question`, `reasoning`, `known`, `hypotheses`, `last_topic`; always `covered_topics` | the agent's plan for the next reply |
 | `memory` | `turn`, `topic`, `question`, `answer` | answered question |
-| `agent_rewrite` | `turn`, `repeated`, `draft`, `fixed` | repeat guard fired |
+| `agent_rewrite` | `turn`, `repeated`, `draft`, `fixed`, `similarity`, `method` (`words` or `meaning`) | repeat guard fired |
 | `twin_prediction` | `predicted_outcome`, `confidence`, `first_reaction`, `principles`, `reasoning`, `source`, `samples` | prediction (`source` `degenerate` or `fallback` is not a real prediction) |
 | `intervention` | `turn`, `phase`, `at`, `focus`, `note`; see note | researcher action |
 

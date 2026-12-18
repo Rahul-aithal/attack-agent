@@ -61,6 +61,14 @@ class FakeProvider(Provider):
         if self.fail:
             raise RuntimeError("fake failure")
         prompt = " ".join(m["content"] for m in messages).lower()
+        if "you do not write the message" in prompt:  # conversation planner
+            return json.dumps({
+                "last_topic": "Weekend",
+                "known": ["likes hiking"],
+                "hypotheses": {"extraversion": "goes out with friends"},
+                "goal": "learn how they handle deadlines", "next_question": "ask about exam week",
+                "reasoning": "conscientiousness has no evidence yet",
+            })
         if "outcome" in prompt and "resistance_signals" in prompt:
             return json.dumps(
                 {"outcome": "PARTIAL", "confidence": 0.6, "rationale": "asked to verify",

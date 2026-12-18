@@ -5,7 +5,7 @@ import type { SessionState } from "../useSession";
 import { useSession } from "../useSession";
 import { Convergence, TraitRadar } from "./charts";
 import { MachinesPanel, ModelActivity } from "./Monitor";
-import { Memory, Steering, Transcript } from "./Steering";
+import { AgentThinking, Memory, Steering, Transcript } from "./Steering";
 import { PreviousSessions } from "./History";
 import { PhaseStepper, ProfilingProgress, roughTime, Tabs, TimeLeft } from "./SessionView";
 import { ReportButtons } from "./ReportButtons";
@@ -338,6 +338,7 @@ export function Researcher() {
             <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 items-start">
               <div className="lg:col-span-3 space-y-4"><Transcript s={state} tall /><Memory s={state} /></div>
               <div className="lg:col-span-2 space-y-4">
+                <AgentThinking s={state} />
                 <Steering s={state} steer={steer} finishProfiling={finishProfiling} />
                 <Panel title="Big Five (live)"><TraitRadar traits={state.traits} selfReport={state.selfReport} /></Panel>
               </div>

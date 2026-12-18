@@ -23,6 +23,14 @@ export interface TwinSample {
   first_outcome?: string; turns?: TwinTurn[]; copied?: boolean;
 }
 
+// The planner's notes for one reply (researcher-only `agent_plan` event).
+export interface AgentPlan {
+  turn: number; focus: string[]; auto_focus: string[]; note?: string | null; steered: boolean;
+  planned_by?: "model" | "unavailable" | "off"; goal?: string; next_question?: string;
+  reasoning?: string; known?: string[]; covered_topics?: string[];
+  hypotheses?: Record<string, string>;
+}
+
 export interface SessionState {
   phase: string;
   chat: ChatMsg[];
@@ -46,7 +54,8 @@ export interface SessionState {
   awaitQuestionnaire: boolean;
   selfReport?: Record<string, number>;
   error?: string;
-  plan?: { turn: number; focus: string[]; auto_focus: string[]; note?: string | null; steered: boolean };
+  plan?: AgentPlan;
+  plans: AgentPlan[];
   memory: { turn: number; topic: string | null; question: string; answer: string }[];
   rewrites: number;
   progress?: Progress;
@@ -57,7 +66,7 @@ export interface SessionState {
 
 const initial: SessionState = {
   phase: "", chat: [], streaming: "", traits: {}, stability: 0, avgConfidence: 0,
-  convergence: [], evidence: [], trace: [], awaitQuestionnaire: false, interventions: [], memory: [], rewrites: 0,
+  convergence: [], evidence: [], trace: [], awaitQuestionnaire: false, interventions: [], memory: [], plans: [], rewrites: 0,
 };
 
 export function detectDevice(): "mobile" | "desktop" {
@@ -87,10 +96,15 @@ export function useSession() {
           break;
         case "agent_rewrite":
           ns.rewrites = s.rewrites + 1;
-          ns.trace = [...s.trace, `repeat caught (turn ${e.turn}): “${e.repeated}” → ${e.fixed ? "rewritten" : "could not rewrite"}`];
+          ns.trace = [...s.trace, `repeat caught by ${e.method ?? "words"}${e.similarity != null ? ` (${e.similarity})` : ""} (turn ${e.turn}): “${e.repeated}” → ${e.fixed ? "rewritten" : "could not rewrite"}`];
           break;
         case "agent_plan":
-          ns.plan = { turn: e.turn, focus: e.focus, auto_focus: e.auto_focus, note: e.note, steered: e.steered };
+        {
+          const plan = e as unknown as AgentPlan;
+          ns.plan = plan;
+          // a resumed session replays only its last plan; don't duplicate a turn already shown
+          ns.plans = s.plans.some((p) => p.turn === plan.turn) ? s.plans : [...s.plans, plan];
+        }
           break;
         case "intervention":
           ns.interventions = [...s.interventions, e as any];
