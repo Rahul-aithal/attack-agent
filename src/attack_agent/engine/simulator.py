@@ -264,7 +264,10 @@ class ScenarioSimulator:
     ) -> str:
         sender = self.settings.scenario_sender
         sender_block = (
-            AGENT_SENDER_BLOCK.format(recent_chat=_recent_chat(state))
+            AGENT_SENDER_BLOCK.format(
+                profile=_profile_block(state),
+                recent_chat=_recent_chat(state),
+            )
             if sender == "agent"
             else CONTACT_SENDER_BLOCK
         )

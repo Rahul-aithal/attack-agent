@@ -99,7 +99,7 @@ async def test_scenario_from_the_agent_continues_the_chat():
     prompt = node.prompts[0]
     assert '("Alex")' in prompt and "no self-introduction" in prompt
     assert "LAST message" in prompt  # react to what they just said before pivoting
-    assert "never invent shared history" in prompt  # no fabricated favors or tickets
+    assert "Never invent shared history" in prompt  # no fabricated favors or tickets
     assert "plain everyday words" in prompt
     assert "You: What did you get up to this weekend?" in prompt
     assert "Participant: hiked with some friends" in prompt
