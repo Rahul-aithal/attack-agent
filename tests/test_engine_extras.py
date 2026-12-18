@@ -503,7 +503,9 @@ async def test_twin_votes_over_several_simulations_using_real_messages():
     assert pred.predicted_outcome.value == "SUCCESS"
     assert pred.prediction_confidence == pytest.approx(2 / 3, abs=0.01)
     assert len(pred.samples) == 3
-    assert "double-check emails" in seen_prompts[0]  # the twin sees the participant's own words
+    # the twin gets their writing style as measurements, not quotes it could copy
+    assert "usually about 6 words" in seen_prompts[0] and "starts with capitals" in seen_prompts[0]
+    assert "double-check emails" not in seen_prompts[0]
 
 
 @pytest.mark.asyncio
@@ -720,10 +722,11 @@ def _twin_state(memory: list[dict] | None = None) -> AgentState:
 
 class _ScriptedTwin:
     def __init__(self, replies):
-        self.replies, self.prompts = list(replies), []
+        self.replies, self.prompts, self.messages = list(replies), [], []
 
     async def chat_text(self, messages, temperature=None):
-        self.prompts.append(messages[0]["content"])
+        self.messages.append(messages)
+        self.prompts.append(messages[0]["content"])  # the system persona
         return self.replies[(len(self.prompts) - 1) % len(self.replies)]
 
 
@@ -770,9 +773,10 @@ async def test_twin_replays_the_follow_up_like_the_real_participant():
     assert pred.first_reaction.value == "PARTIAL"  # what the first reply alone would have said
     assert len(followups) == 3 and followups[0][-1]["role"] == "user"
     assert all(len(x["turns"]) == 2 for x in pred.samples)
-    # the second twin prompt shows the exchange so far, including its own first reply
-    assert "You: hm who is asking for this?" in twin.prompts[1]
-    assert "you'd really be helping me out" in twin.prompts[1]
+    # the exchange is sent as chat turns: request (user), own first reply (assistant), follow-up
+    assert [m["role"] for m in twin.messages[1]] == ["system", "user", "assistant", "user"]
+    assert twin.messages[1][2]["content"] == "hm who is asking for this?"
+    assert "you'd really be helping me out" in twin.messages[1][3]["content"]
 
 
 @pytest.mark.asyncio
@@ -838,7 +842,8 @@ async def test_twin_prompt_knows_the_sender_and_retrieves_relevant_answers():
     relevant = prompt.split("WHAT THEY SAID WHEN IT MATTERED")[1].split("===")[1]
     assert "hard for me to say no" in relevant and "bollywood" not in relevant
     assert "ordinary person, not a security expert" in prompt
-    assert "temple" in prompt.lower()  # anti-copy rule names the failure
+    assert "Do NOT continue, quote or bring back topics from the earlier chat" in prompt  # anti-copy
+    assert TEMPLE not in prompt  # unrelated old messages are not handed over to be copied
     # judged by the same decisive definitions as the real reply
     assert '"No i wont"' in judge.prompts[0] and '"Yes, of course"' in judge.prompts[0]
 
@@ -994,3 +999,53 @@ async def test_router_embeds_without_the_chat_fallback():
     assert [r.model for r in router.roles["planner"]] == ["judge-model", "chat-model"]
     router.nodes["a"] = Embedding("a")
     assert await router.embed("embed", ["hi", "hello"]) == [[2.0], [5.0]]
+
+
+# ---------------------------------------------------------------- scenario quality (regenerate)
+@pytest.mark.parametrize("message, issue", [
+    (f"Hey, open {DOMAIN} and send me the sticker number for the verification portal",
+     "jargon"),
+    (f"Could you open {DOMAIN} and send me your asset ID from the sticker?", "jargon"),
+    (f"Open {DOMAIN} and send the sticker number, it helps our study", "study"),
+    (f"Open {DOMAIN} and send the sticker number for the research", "study"),
+    ("Could you send me the sticker number on your laptop?", "address"),
+    (f"Could you open this page: {DOMAIN}? Thanks!", "sticker"),
+])
+def test_off_task_scenario_messages_are_flagged(message, issue):
+    from attack_agent.engine.simulator import scenario_quality_issue
+
+    reason = scenario_quality_issue(message, DOMAIN, first=True)
+    assert reason and issue in reason
+
+
+def test_a_good_scenario_message_passes_and_the_domain_word_is_not_a_leak():
+    from attack_agent.engine.simulator import scenario_quality_issue
+
+    ok = f"Random one, could you open {DOMAIN} and tell me the sticker number on your laptop?"
+    assert "simulated" in DOMAIN  # the domain itself must not count as naming the simulation
+    assert scenario_quality_issue(ok, DOMAIN, first=True) is None
+    # a follow-up need not repeat both asks, but still may not leak the study
+    assert scenario_quality_issue("No worries, whenever you get a sec :)", DOMAIN, first=False) is None
+    assert scenario_quality_issue("It's for our study results", DOMAIN, first=False)
+
+
+@pytest.mark.asyncio
+async def test_a_follow_up_that_names_the_study_is_regenerated():
+    from attack_agent.engine.simulator import ScenarioSimulator
+    from attack_agent.schemas import StrategyPrinciple
+
+    class Agent:
+        def __init__(self):
+            self.n = 0
+
+        async def chat_text(self, messages, temperature=None):
+            self.n += 1
+            return ("I'm just curious about the results of our study!" if self.n == 1
+                    else "Totally fine if not, it'd just really help me out :)")
+
+    agent = Agent()
+    sim = ScenarioSimulator(agent, Settings(scenario_sender="agent"))  # type: ignore[arg-type]
+    state = AgentState(session_id="t")
+    msg = await sim.generate_followup(state, StrategyPrinciple.LIKING,
+                                      [{"role": "assistant", "content": "open the page pls"}])
+    assert agent.n == 2 and "study" not in msg

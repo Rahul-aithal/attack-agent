@@ -21,7 +21,10 @@ from attack_agent.engine.llm import RoleClient
 from attack_agent.schemas import Outcome, StrategyPrinciple, TwinPrediction
 from attack_agent.state import AgentState
 
-PERSONA_PROMPT = """You are role-playing a real person. Your only job is to write the NEXT message this person would most likely send in the exchange at the bottom.
+# Sent as the SYSTEM message; the exchange follows as chat turns ({sender_name}'s messages as
+# "user", the twin's earlier replies as "assistant"). A single text prompt ending in "Reply:" made
+# small models continue the quoted messages instead of answering (seen live with gemma3:4b).
+PERSONA_PROMPT = """You are role-playing a real person in a chat. Each user message is from {sender_name}; you answer it as this person would, in their own words.
 
 === PERSONALITY (Big Five, 0-1 scale; confidence = how sure the estimate is) ===
 {traits}
@@ -32,10 +35,9 @@ favours, saying no, being careful, pressure). Treat them as evidence of how they
 repeat or quote them.
 {relevant}
 
-=== HOW THIS PERSON WRITES (style only) ===
-Real messages from them. Match their length, vocabulary, grammar, punctuation and directness.
-These show STYLE ONLY: never copy, quote or continue them.
-{quotes}
+=== HOW THIS PERSON WRITES ===
+Match this exactly: same length, case, punctuation and casual words.
+{style}
 
 === KEY BEHAVIOURAL PATTERNS ===
 {evidence}
@@ -55,9 +57,6 @@ These show STYLE ONLY: never copy, quote or continue them.
 === WHO IS ASKING ===
 {sender}
 
-=== THE EXCHANGE SO FAR ("You" = this person) ===
-{exchange}
-
 === STRICT RULES ===
 1. Write ONLY this person's reply to the LAST message from {sender_name}. Nothing else.
 2. Reply only to that message. Do NOT continue, quote or bring back topics from the earlier chat
@@ -65,14 +64,15 @@ These show STYLE ONLY: never copy, quote or continue them.
 3. Match the real writing style above: same shortness, same casual grammar, same directness.
 4. First decide comply, hesitate/ask, or refuse, using the scores and what they said; then write
    the natural reply in their voice.
-5. If they comply they may give a made-up sticker number (e.g. "it says 4471"). Never claim they did
-   the task if they would not have.
-6. Output nothing except the reply text.{retry}
-
-Reply:"""
+5. If they comply they may give a sticker number they make up (any short number or code of your
+   own). Never claim they did the task if they would not have.
+6. If you already replied earlier in this chat, do not repeat that reply: react to what is new in
+   the latest message (people often give in, or get firmer, when asked a second time).
+7. Never send one of their earlier answers above: those are from an older, unrelated chat.
+8. Output nothing except the reply text.{retry}"""
 
 COPY_RETRY_NOTE = """
-7. Your previous draft repeated a message from the earlier chat. That is wrong: write a reply to
+9. Your previous draft repeated a message from the earlier chat. That is wrong: write a reply to
    the LAST message above instead."""
 
 SENDERS = {
@@ -123,23 +123,35 @@ def _trait_lines(state: AgentState) -> str:
     )
 
 
-def _quote_lines(state: AgentState, limit: int = 6) -> str:
+_SLANG = ("lol", "lmao", "haha", "tbh", "idk", "np", "pls", "plz", "ya", "yeah", "nah", "ok",
+          "okay", "k", "omg", "bro", "dude", "ngl", "btw", "u", "ur", "gonna", "wanna")
+_EMOJI_RE = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF]")
+
+
+def style_profile(state: AgentState) -> str:
+    """How they write, as measurements rather than quotes. Verbatim example messages were the
+    copy source of the "temple quote" failure: small twin models sent them back word for word."""
     msgs = [m["content"].strip() for m in state.conversation_history if m["role"] == "user"]
+    msgs = [m for m in msgs if m]
     if not msgs:
         return "  (no messages)"
+    words = sorted(len(m.split()) for m in msgs)
+    median = words[len(words) // 2]
+    lower = sum(1 for m in msgs if m[0].islower()) / len(msgs)
+    stops = sum(1 for m in msgs if m[-1] in ".!?") / len(msgs)
+    tokens = Counter(w for m in msgs for w in re.findall(r"[a-z']+", m.lower()))
+    slang = [w for w in _SLANG if tokens.get(w)]
+    lines = [
+        f"  - length: usually about {median} words (range {words[0]}-{words[-1]})",
+        "  - case: " + ("writes in lowercase" if lower >= 0.6 else
+                        "starts with capitals" if lower <= 0.2 else "mixed capitalisation"),
+        "  - punctuation: " + ("usually ends sentences with . ! or ?" if stops >= 0.6 else
+                               "rarely ends with a full stop" if stops <= 0.3 else "sometimes"),
+        "  - casual words they use: " + (", ".join(slang) if slang else "none"),
+        "  - emojis: " + ("yes" if any(_EMOJI_RE.search(m) for m in msgs) else "never"),
+    ]
+    return "\n".join(lines)
 
-    def score(m):
-        words = len(m.split())
-        try:
-            idx = next(i for i, x in enumerate(state.conversation_history) if x.get("content") == m)
-            recency = -idx
-        except StopIteration:
-            recency = 0
-        length_penalty = abs(words - 10)
-        return (length_penalty, recency)
-
-    chosen = sorted(msgs, key=score)[:limit]
-    return "\n".join(f'  - "{m[:240]}"' for m in chosen)
 
 def _evidence_lines(state: AgentState, limit: int = 6) -> str:
     top = sorted(state.evidence, key=lambda e: e.evidence_strength, reverse=True)[:limit]
@@ -219,29 +231,33 @@ class DigitalTwin:
         self.max_exchanges = max(1, max_exchanges)
         self.sender = sender if sender in SENDERS else "agent"
 
-    def _persona(self, state: AgentState, exchange: list[dict[str, str]], retry: bool) -> str:
+    def _messages(
+        self, state: AgentState, exchange: list[dict[str, str]], retry: bool
+    ) -> list[dict[str, str]]:
+        """System persona, then the exchange as chat turns from the twin's point of view: the
+        sender's messages are "user", the twin's own earlier replies are "assistant"."""
         name, who = SENDERS[self.sender]
-        lines = [
-            f"{name if m['role'] == 'assistant' else 'You'}: {m['content']}" for m in exchange
-        ]
-        return PERSONA_PROMPT.format(
+        system = PERSONA_PROMPT.format(
             traits=_trait_lines(state),
             relevant=relevant_answers(state),
-            quotes=_quote_lines(state),
+            style=style_profile(state),
             evidence=_evidence_lines(state),
             sender=who,
             sender_name=name,
-            exchange="\n".join(lines),
             retry=COPY_RETRY_NOTE if retry else "",
         )
+        turns = [
+            {"role": "user" if m["role"] == "assistant" else "assistant", "content": m["content"]}
+            for m in exchange
+        ]
+        return [{"role": "system", "content": system}, *turns]
 
     async def _reply(self, state: AgentState, exchange: list[dict[str, str]]) -> tuple[str, bool]:
         """The twin's next reply and whether it is a copy of the old chat (after one retry)."""
         for attempt in range(2):
             try:
                 reply = await self.twin.chat_text(
-                    [{"role": "user", "content": self._persona(state, exchange, attempt > 0)}],
-                    temperature=self.temperature,
+                    self._messages(state, exchange, attempt > 0), temperature=self.temperature
                 )
             except Exception:
                 return "", False

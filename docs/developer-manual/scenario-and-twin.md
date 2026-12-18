@@ -54,8 +54,11 @@ applies. Point `ATTACK_AGENT_STRATEGY_MAP_FILE` at another file to change the ma
 
 `scenario_is_safe` rejects messages matching terms for passwords, one-time codes, PINs, card and
 bank details, social security numbers and wallet secrets, and URLs other than the simulated domain.
-The first message must also contain the domain. After `safety_max_regenerations` failures a fixed
-safe message is sent.
+`scenario_quality_issue` then rejects messages that use IT jargon (`BANNED_JARGON`: "asset ID",
+"verification portal", ...) or name the study (`STUDY_LEAK`: "our study", "research",
+"simulation", ...; the simulated domain itself is ignored), and an opening request that lacks the
+domain or the sticker ask. A rejected message is regenerated; after `safety_max_regenerations`
+failures a fixed safe message is sent.
 
 > [!WARNING]
 > It is a pattern list, not a guarantee:

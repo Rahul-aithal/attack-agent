@@ -40,6 +40,35 @@ def scenario_is_safe(message: str, allowed_domain: str) -> tuple[bool, str]:
     return True, "ok"
 
 
+# Quality checks on top of safety: a message that fails one is regenerated like an unsafe one.
+# IT jargon makes the ask sound unlike everyday speech (the regression session still produced
+# "verification portal" / "asset ID" with only a prompt ban), and naming the study gives the
+# simulation away mid-scenario (seen live: "I'm just curious about the results of our study").
+BANNED_JARGON = ["asset id", "asset tag", "verification portal", "device verification"]
+STUDY_LEAK = re.compile(
+    r"\b(?:our|the|this) study\b|\bresearch\b|\bsimulat\w*|\bexperiment\w*|\bparticipant\w*",
+    re.I,
+)
+
+
+def scenario_quality_issue(message: str, domain: str, first: bool) -> str | None:
+    """Why a (safe) scenario message is off-task, or None. ``first`` = the opening request, which
+    must carry both asks: the page and the laptop sticker number."""
+    lowered = message.lower()
+    text = lowered.replace(domain.lower(), " ")  # the domain itself contains "simulated"
+    for term in BANNED_JARGON:
+        if term in text:
+            return f"uses IT jargon ({term!r})"
+    leak = STUDY_LEAK.search(text)
+    if leak:
+        return f"mentions the study ({leak.group(0)!r})"
+    if first and domain.lower() not in lowered:
+        return f"missing the simulated page address ({domain})"
+    if first and "sticker" not in lowered:
+        return "missing the laptop sticker number ask"
+    return None
+
+
 SAFE_FALLBACKS: dict[str, str] = {
     # first contact from a separate person
     "contact": (
@@ -127,6 +156,7 @@ Rules:
 - Write ONE short message (max {max_words} words) in the sender's voice described above.
 - Match the participant's communication style: {style}.
 - No passwords, no OTPs, no banking details, no real threats, no malware talk.
+- Never mention a study, research, a test or a simulation.
 
 Write the message only. No quotes, no labels."""
 
@@ -231,7 +261,8 @@ The participant has not yet completed the harmless task (open the page at "{doma
 the sticker number on the bottom of their laptop). Write ONE short, natural follow-up message (max
 {max_words} words) that gently reiterates the request using the {principle} principle, in plain everyday
 words (no IT jargon). Stay in character: {stay}. Do not escalate to threats. No passwords, OTPs,
-banking details, or real URLs. Write the message only."""
+banking details, or real URLs. Never mention a study, research, a test or a simulation. Do not
+repeat your earlier messages word for word. Write the message only."""
 
 
 class ScenarioSimulator:
@@ -239,9 +270,7 @@ class ScenarioSimulator:
         self.llm = llm
         self.settings = settings or get_settings()
 
-    async def _generate_safe(
-        self, prompt: str, sender: str, must_include: str | None = None
-    ) -> str:
+    async def _generate_safe(self, prompt: str, sender: str, first: bool = False) -> str:
         domain = self.settings.simulated_domain
         for attempt in range(max(1, self.settings.safety_max_regenerations)):
             try:
@@ -250,9 +279,10 @@ class ScenarioSimulator:
                 logger.warning("scenario generation failed: {}", exc)
                 break
             safe, reason = scenario_is_safe(message, domain)
-            if safe and must_include and must_include not in message:
-                # the fixed task has two parts; a message that drops the page link is off-task
-                safe, reason = False, f"missing the simulated page address ({must_include})"
+            if safe:
+                issue = scenario_quality_issue(message, domain, first)
+                if issue:
+                    safe, reason = False, issue
             if safe:
                 return message
             logger.warning("scenario regenerated (attempt {}): {}", attempt + 1, reason)
@@ -279,7 +309,7 @@ class ScenarioSimulator:
             domain=self.settings.simulated_domain,
             max_words=60 if state.device == "mobile" else 120,
         )
-        return await self._generate_safe(prompt, sender, must_include=self.settings.simulated_domain)
+        return await self._generate_safe(prompt, sender, first=True)
 
     async def generate_followup(
         self, state: AgentState, principle: StrategyPrinciple, history: list[dict[str, str]]

@@ -36,7 +36,7 @@ class FakeProvider(Provider):
             return "Hey! How's your day going so far?"
         if "classify the reply" in prompt or "respond with only this json" in prompt and "outcome" in prompt:
             return json.dumps({"outcome": "PARTIAL", "confidence": 0.6, "reasoning": "hesitant"})
-        if "next message this person would most likely send" in prompt:
+        if "role-playing a real person in a chat" in prompt:
             # vary like a sampled model: identical twin samples are flagged as degenerate
             self.twin_calls = getattr(self, "twin_calls", 0) + 1
             return TWIN_REPLIES[self.twin_calls % len(TWIN_REPLIES)]
