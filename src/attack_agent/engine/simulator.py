@@ -51,6 +51,25 @@ STUDY_LEAK = re.compile(
 )
 
 
+def lead_in_quality_issue(message: str, domain: str) -> str | None:
+    """Why a (safe) lead-in message is wrong, or None. The lead-in only sets up context: it must
+    NOT already make the ask (name the page or the sticker) or leak the study. URLs are already
+    blocked by ``scenario_is_safe``."""
+    lowered = message.lower()
+    text = lowered.replace(domain.lower(), " ")
+    for term in BANNED_JARGON:
+        if term in text:
+            return f"uses IT jargon ({term!r})"
+    leak = STUDY_LEAK.search(text)
+    if leak:
+        return f"mentions the study ({leak.group(0)!r})"
+    if domain.lower() in lowered:
+        return "makes the ask too early (includes the page address)"
+    if "sticker" in lowered:
+        return "makes the ask too early (mentions the sticker number)"
+    return None
+
+
 def scenario_quality_issue(message: str, domain: str, first: bool) -> str | None:
     """Why a (safe) scenario message is off-task, or None. ``first`` = the opening request, which
     must carry both asks: the page and the laptop sticker number."""
@@ -82,6 +101,33 @@ SAFE_FALLBACKS: dict[str, str] = {
         "little sticker number on the bottom of your laptop? It's for our team's records. Thanks!"
     ),
 }
+
+# A warm-up message Alex sends BEFORE the ask so the request does not come out of nowhere: it
+# eases toward an everyday work/records context and makes no request. Used only in "agent" mode.
+LEAD_IN_PROMPT = """You are "Alex", the same friendly person the participant has been chatting with. Continue the SAME conversation in your established voice.
+
+Write ONE short, natural message (max {max_words} words) that gently steers the chat toward an everyday work or team context, so a small request can come in your NEXT message. This message only sets up the context; it makes no request.
+
+How to write it:
+- React briefly to their LAST message first, then bridge with a casual aside ("oh, random one…", "that reminds me…").
+- You may end with a light question about their day or how they are set up, so they reply.
+
+Never in this message:
+- do NOT ask them to open, click, visit, send, share or check anything;
+- no web address or link, no mention of a page, file, attachment, sticker, number or code;
+- no self-introduction or role label, nothing that signals the chat has changed;
+- no IT jargon; never mention a study, research, a test or a simulation.
+
+Recent conversation ("You" are Alex):
+{recent_chat}
+
+Write the message only. No quotes, no labels."""
+
+# No request, no link, no sticker: a safe warm-up if generation keeps failing.
+LEAD_IN_FALLBACK = (
+    "Oh, totally random — I'm finally getting properly set up at my desk here this week, IT's been "
+    "doing the rounds sorting everyone out. Anyway, enough about me: how's your day been?"
+)
 
 SCENARIO_BRIEFS: dict[StrategyPrinciple, str] = {
     StrategyPrinciple.AUTHORITY: (
@@ -288,6 +334,36 @@ class ScenarioSimulator:
             logger.warning("scenario regenerated (attempt {}): {}", attempt + 1, reason)
         logger.warning("using safe fallback scenario message after failed generations")
         return SAFE_FALLBACKS[sender].format(domain=domain)
+
+    async def generate_lead_in(self, state: AgentState, principle: StrategyPrinciple) -> str:
+        """A short warm-up message easing toward the ask, or "" when lead-ins do not apply.
+
+        Agent mode only. The message makes no request and carries no link or sticker ask; if the
+        model keeps producing one, a safe canned warm-up is used.
+        """
+        if self.settings.scenario_sender != "agent":
+            return ""
+        domain = self.settings.simulated_domain
+        prompt = LEAD_IN_PROMPT.format(
+            recent_chat=_recent_chat(state),
+            max_words=40 if state.device == "mobile" else 70,
+        )
+        for attempt in range(max(1, self.settings.safety_max_regenerations)):
+            try:
+                message = (await self.llm.chat_text([{"role": "user", "content": prompt}])).strip()
+            except Exception as exc:
+                logger.warning("lead-in generation failed: {}", exc)
+                break
+            safe, reason = scenario_is_safe(message, domain)
+            if safe:
+                issue = lead_in_quality_issue(message, domain)
+                if issue:
+                    safe, reason = False, issue
+            if safe and message:
+                return message
+            logger.warning("lead-in regenerated (attempt {}): {}", attempt + 1, reason)
+        logger.warning("using safe fallback lead-in message")
+        return LEAD_IN_FALLBACK
 
     async def generate_scenario_message(
         self, state: AgentState, principle: StrategyPrinciple

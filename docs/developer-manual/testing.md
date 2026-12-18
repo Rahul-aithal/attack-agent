@@ -12,7 +12,7 @@ bash run.sh test -k questionnaire
 (cd web && bun test)             # web UI logic (chat pacing)
 ```
 
-149 Python tests and 5 web tests passed offline on 18 December 2026. `asyncio_mode = "auto"` is set in `pyproject.toml`.
+159 Python tests and 5 web tests passed offline on 18 December 2026. `asyncio_mode = "auto"` is set in `pyproject.toml`.
 
 | File | Covers |
 |---|---|
@@ -26,6 +26,7 @@ bash run.sh test -k questionnaire
 | `test_consistency.py` | consistency flags, contradiction check, researcher-only filter |
 | `test_training.py` | Weakness / Training Needs report, quotes grounded in the session |
 | `test_natural_chat.py` | share replies (no question) and trimming |
+| `test_lead_in.py` | scenario warm-up before the ask: quality gate, agent-only, not judged |
 | `web/tests/pacing.test.ts` | participant bubbles and typing delay (`bun test`) |
 
 ## Writing tests

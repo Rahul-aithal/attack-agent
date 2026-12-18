@@ -39,6 +39,8 @@ class AgentState(BaseModel):
     outcome_evaluation: OutcomeEvaluation | None = None
     match_flag: bool | None = None
     scenario_exchanges: list[dict[str, str]] = Field(default_factory=list)
+    # Warm-up exchanges before the ask ({"actor", "participant"}); rapport only, never judged.
+    scenario_lead_in: list[dict[str, str]] = Field(default_factory=list)
     questionnaire: dict | None = None
     self_report_scores: dict[str, float] = Field(default_factory=dict)
     consent_given: bool = False

@@ -417,6 +417,7 @@ class SessionManager:
                         "consistency_flags": engine.state.consistency_flags,
                         "claim_status": engine.state.claim_status,
                         "consistency_checks": engine.state.consistency_checks,
+                        "scenario_lead_in": engine.state.scenario_lead_in,
                         "training_report": engine.state.training_report,
                         "twin": (
                             {
@@ -463,6 +464,7 @@ class SessionManager:
             "chat_time_limit_minutes": s.chat_time_limit_minutes,
             "scenario_sender": s.scenario_sender,
             "scenario_max_exchanges": s.scenario_max_exchanges,
+            "scenario_lead_in_turns": s.scenario_lead_in_turns,
             "consistency_check_enabled": s.consistency_check_enabled,
             "consistency_trait_gap": s.consistency_trait_gap,
             "consistency_caution_score": s.consistency_caution_score,

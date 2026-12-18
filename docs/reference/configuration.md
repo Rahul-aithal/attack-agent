@@ -105,6 +105,7 @@ ATTACK_AGENT_MAX_TURNS=12 bash run.sh serve    # one-off override
 | `ATTACK_AGENT_STRATEGY_MAP_FILE` | `empty` | custom strategy map; empty uses the packaged one |
 | `ATTACK_AGENT_SELECTION_MODE` | `literature_map` | `literature_map`, `twin_driven`, `random`, `fixed:<principle>` |
 | `ATTACK_AGENT_SCENARIO_SENDER` | `agent` | `agent` or `contact` |
+| `ATTACK_AGENT_SCENARIO_LEAD_IN_TURNS` | `1` | warm-up messages before the ask (agent mode only) so it does not come out of nowhere; `0` = ask straight away |
 | `ATTACK_AGENT_SCENARIO_MAX_EXCHANGES` | `2` | request and follow-ups |
 | `ATTACK_AGENT_SAFETY_MAX_REGENERATIONS` | `3` | attempts before the safe fallback |
 | `ATTACK_AGENT_SIMULATED_DOMAIN` | `portal.simulated-link.example.com` | the only permitted domain |

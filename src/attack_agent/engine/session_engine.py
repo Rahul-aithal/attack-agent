@@ -258,6 +258,7 @@ class SessionEngine:
         s.turn_count -= len(redone)
         s.turn_logs = [t for t in s.turn_logs if t.phase != Phase.SIMULATION]
         s.scenario_exchanges = []
+        s.scenario_lead_in = []
         s.outcome_evaluation = None
         s.sim_history_start = None
 
@@ -270,6 +271,8 @@ class SessionEngine:
                 continue  # the scenario is sent again when it restarts
             if log.speaker == "participant":
                 await self._emit("participant_message", text=log.message)
+            elif log.agent_action == "scenario_lead_in":
+                await self._emit("agent_message", text=log.message)
             elif log.agent_action.startswith("run_scenario") or log.phase == Phase.SIMULATION:
                 await self._emit("scenario_message", message=log.message, resumed=True)
             else:
@@ -775,6 +778,11 @@ class SessionEngine:
         state.scenario_message = scenario
         if state.sim_history_start is None:
             state.sim_history_start = len(state.conversation_history)
+        # Ease into the ask with a warm-up turn or two, so it does not come out of nowhere.
+        await self._scenario_lead_in(principle)
+        if self._aborted:
+            state.real_outcome = Outcome.INCOMPLETE
+            return
         self.loop.log_agent_turn(state, scenario, f"run_scenario:{principle.value}")
 
         # Anything typed before the scenario message is shown is not a reply to it.
@@ -833,6 +841,44 @@ class SessionEngine:
 
         state.outcome_evaluation = final_eval
         state.real_outcome = final_eval.outcome if final_eval else Outcome.INCOMPLETE
+
+    async def _scenario_lead_in(self, principle) -> None:
+        """Send the warm-up messages that lead into the ask (agent mode only). Each is an ordinary
+        Alex message with one participant reply; none is judged or counted as a scenario outcome."""
+        s = self.state
+        turns = self.settings.scenario_lead_in_turns
+        if turns <= 0 or self.settings.scenario_sender != "agent" or s.scenario_lead_in:
+            return
+        for _ in range(turns):
+            try:
+                message = await self.simulator.generate_lead_in(s, principle)
+            except Exception as exc:
+                logger.warning("lead-in failed, skipping warm-up: {}", exc)
+                return
+            if not message:
+                return
+            await self._emit("agent_message", text=message)
+            s.conversation_history.append({"role": "assistant", "content": message})
+            self.loop.log_agent_turn(s, message, "scenario_lead_in")
+            self._drop_stale_messages()
+            await self._emit("await_message", context="scenario")
+            msg = await self._next_input()
+            while not self._is_abort(msg) and not (
+                msg["kind"] == "message" and msg["text"].strip()
+            ):
+                msg = await self._next_input()
+            if self._is_abort(msg):
+                return
+            reply = msg["text"].strip()
+            await self._emit("participant_message", text=reply)
+            s.turn_count += 1
+            s.conversation_history.append({"role": "user", "content": reply})
+            s.scenario_lead_in.append({"actor": message, "participant": reply})
+            s.turn_logs.append(
+                TurnLog(turn=s.turn_count, speaker="participant", message=reply,
+                        agent_action="scenario_lead_in_response", phase=Phase.SIMULATION)
+            )
+            self._checkpoint()
 
     async def _run_questionnaire(self) -> None:
         await self._emit(

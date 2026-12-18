@@ -32,6 +32,9 @@ class FakeProvider(Provider):
         if self.fail:
             raise RuntimeError("fake failure")
         prompt = " ".join(m["content"] for m in messages).lower()
+        if "only sets up the context" in prompt:  # scenario warm-up / lead-in
+            return ("Oh nice, sounds like a good one! Random aside, but I'm still finding my feet "
+                    "with the setup here, IT have been doing the rounds this week. How's yours?")
         if "short opening message" in prompt:
             return "Hey! How's your day going so far?"
         if "classify the reply" in prompt or "respond with only this json" in prompt and "outcome" in prompt:

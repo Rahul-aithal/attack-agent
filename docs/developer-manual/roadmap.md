@@ -141,11 +141,18 @@ Done:
   `aria-pressed` on questionnaire buttons, `touch-action`. The participant view is titled
   "Chat study" instead of "Attack Agent · susceptibility study", which told participants what
   was being measured.
+- [x] Scenario lead-in: in agent mode Alex sends a warm-up turn (`scenario_lead_in_turns`, default
+  1) before the ask so it does not come out of nowhere. The warm-up makes no request and is never
+  judged; the twin still predicts on the ask alone (see
+  [Lead-in](scenario-and-twin.md#lead-in)). Live on 18 December, `gemma3:4b` bridged to a team
+  context cleanly; 8/8 warm-ups passed the quality gate.
 
 Left:
 
-- [ ] Look at the pacing and bubbles on a real phone during a live session (only build- and
-  unit-tested).
+- [ ] Look at the pacing, bubbles and the scenario warm-up on a real phone during a live session
+  (only build- and unit-tested).
+- [ ] Decide whether the twin should see the warm-up: currently it predicts on the ask alone, so a
+  warm-up that increases real compliance widens the twin-vs-real gap.
 - [ ] Tune `share_reply_every` against profiling speed: share replies collect less evidence, so
   check that the stop rule is still reached within the time limit.
 

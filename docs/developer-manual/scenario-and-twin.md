@@ -25,6 +25,10 @@ sequenceDiagram
       E->>A: follow-up (if not decisive)
     end
   end
+  opt scenario_lead_in_turns (agent mode)
+    E->>P: warm-up message
+    P->>E: reply
+  end
   E->>P: scenario message
   P->>E: reply
   E->>J: classify real reply
@@ -33,6 +37,8 @@ sequenceDiagram
 
 The twin sees the same message the participant will receive, and plays out the same follow-ups:
 the real outcome is the verdict on the participant's *final* reply, so the prediction must be too.
+The warm-up (see [Lead-in](#lead-in)) is participant-facing only: the twin predicts on the ask
+message, not the warm-up.
 
 ## Strategy selection (`engine/strategy_selector.py`)
 
@@ -49,6 +55,25 @@ applies. Point `ATTACK_AGENT_STRATEGY_MAP_FILE` at another file to change the ma
 - Length cap 120 words (60 on phones); follow-ups 80 (40).
 - Up to `scenario_max_exchanges` (2). A `SUCCESS` or `FAILURE` verdict ends it early; the final
   verdict is the outcome.
+
+### Lead-in
+
+So the ask does not come out of nowhere, in `agent` mode the engine first sends
+`scenario_lead_in_turns` warm-up messages (default 1; 0 = ask straight away). Each eases from the
+current chat toward an everyday work or team context and makes **no** request — no link, no page,
+no sticker ask — then waits for one participant reply. `generate_lead_in` uses the same safety
+filter as the ask plus `lead_in_quality_issue`, which rejects a warm-up that already names the
+page or the sticker, leaks the study or uses jargon; after repeated failures a safe canned warm-up
+(`LEAD_IN_FALLBACK`) is used. Warm-up turns run in `SIMULATION`, are stored in
+`state.scenario_lead_in` and the config snapshot, and are **never judged** or counted as a
+scenario outcome; `_reset_scenario` clears them so a resumed scenario replays the warm-up and the
+ask together. `contact` mode has no lead-in (a stranger has no rapport to build on).
+
+The twin does **not** replay the warm-up: it predicts on the ask message alone. Feeding warm-up
+chit-chat through a small twin model risks the off-topic drift the persona rules guard against, and
+the ask message is identical for the twin and the participant. The warm-up can still make a real
+participant more receptive than the twin expected; that widens the twin-vs-real gap, which the
+[training report](session-engine.md#weakness--training-needs-report) already surfaces.
 
 ### Safety filter
 

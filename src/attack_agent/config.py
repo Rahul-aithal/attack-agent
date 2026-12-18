@@ -94,6 +94,10 @@ class Settings(BaseSettings):
     # "contact" = a separate fictional contact messages the participant.
     scenario_sender: Literal["agent", "contact"] = "agent"
     scenario_max_exchanges: int = 2
+    # warm-up messages Alex sends before the ask so it does not come out of nowhere (agent mode
+    # only; 0 = ask straight away, the old behaviour). Each warm-up gets one participant reply and
+    # is not judged. The twin still predicts on the ask message alone.
+    scenario_lead_in_turns: int = 1
     safety_max_regenerations: int = 3
     simulated_domain: str = "portal.simulated-link.example.com"
 
