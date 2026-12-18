@@ -66,6 +66,14 @@ class Settings(BaseSettings):
     # cosine similarity at which a new question counts as a repeat of an earlier one (embeddings)
     semantic_repeat_threshold: float = 0.8
 
+    # ---- consistency flags (researcher-only, never verdicts) ----
+    # check each chat answer against earlier ones in the background (planner role, 1-2 calls)
+    consistency_check_enabled: bool = True
+    # flag a trait when the IPIP-50 score and the chat-based score differ by this much (0-1 scale)
+    consistency_trait_gap: float = 0.3
+    # questionnaire conscientiousness at or above this counts as "describes themselves as careful"
+    consistency_caution_score: float = 0.7
+
     # ---- signal extraction ----
     extractor_mode: Literal["llm", "keyword"] = "llm"
     min_evidence_strength: float = 0.4

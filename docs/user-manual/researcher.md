@@ -54,10 +54,23 @@ The rest is in tabs:
 
 | Tab | Shows |
 |---|---|
-| **Conversation** | transcript (`A` agent, `P` participant, `SCN` scenario), question and answer memory, topic coverage and steering, live Big Five radar |
+| **Conversation** | transcript (`A` agent, `P` participant, `SCN` scenario), question and answer memory, agent thinking, consistency flags, topic coverage and steering, live Big Five radar |
 | **Personality** | Big Five radar (self-report overlaid after the questionnaire), how the scores settled reply by reply, evidence |
-| **Twin & outcome** | prediction, agreement, every simulated reply, then MATCH or MISS; decision trace |
+| **Twin & outcome** | prediction, agreement, every simulated reply, then MATCH or MISS; consistency flags; decision trace |
 | **Models & machines** | this session's model calls, node status, laptop load |
+
+## Consistency flags
+
+The **Consistency flags** panel lists points worth a second look, each with its evidence: an
+answer that conflicts with an earlier one (both quotes), a trait where the questionnaire and the
+chat disagree, someone who described themselves as careful and then did the simulated task, and
+a reply that says "done" without giving the sticker number (*claimed, not verified*). The header
+shows **flags ×n** when there are any.
+
+> [!IMPORTANT]
+> These are flags, not verdicts. Text cannot show whether someone is lying, and people change
+> their minds or describe different situations. Read the quotes before drawing any conclusion.
+> The participant never sees them.
 
 ## When does profiling end?
 
@@ -95,9 +108,6 @@ Available only during the profiling chat.
 > [!IMPORTANT]
 > Every intervention is stored with the session and marks it as *steered*. The study report leaves
 > steered sessions out of its headline figures. Do not steer sessions you intend to count.
->
-> The note is currently also sent to the participant's browser (not shown on screen, but visible in
-> developer tools). Do not write anything in it that the participant must not see.
 
 ## Reading the prediction
 

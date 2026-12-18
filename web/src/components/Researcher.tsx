@@ -5,7 +5,7 @@ import type { SessionState } from "../useSession";
 import { useSession } from "../useSession";
 import { Convergence, TraitRadar } from "./charts";
 import { MachinesPanel, ModelActivity } from "./Monitor";
-import { AgentThinking, Memory, Steering, Transcript } from "./Steering";
+import { AgentThinking, ConsistencyFlags, Memory, Steering, Transcript } from "./Steering";
 import { PreviousSessions } from "./History";
 import { PhaseStepper, ProfilingProgress, roughTime, Tabs, TimeLeft } from "./SessionView";
 import { ReportButtons } from "./ReportButtons";
@@ -309,6 +309,7 @@ export function Researcher() {
           )}
           {watched?.device && <Badge color="slate">{watched.device}</Badge>}
           {state.interventions.length > 0 && <Badge color="amber">steered ×{state.interventions.length}</Badge>}
+          {state.flags.length > 0 && <Badge color="amber">flags ×{state.flags.length}</Badge>}
           <span className="ml-auto">{watched?.finished && <ReportButtons token={token} sessionId={sessionId} label="Report" />}</span>
         </div>
         <PhaseStepper phase={waiting ? "" : state.phase} waiting={waiting} />
@@ -339,6 +340,7 @@ export function Researcher() {
               <div className="lg:col-span-3 space-y-4"><Transcript s={state} tall /><Memory s={state} /></div>
               <div className="lg:col-span-2 space-y-4">
                 <AgentThinking s={state} />
+                <ConsistencyFlags s={state} />
                 <Steering s={state} steer={steer} finishProfiling={finishProfiling} />
                 <Panel title="Big Five (live)"><TraitRadar traits={state.traits} selfReport={state.selfReport} /></Panel>
               </div>
@@ -372,7 +374,7 @@ export function Researcher() {
           key: "twin", label: "Twin & outcome", badge: state.twin ? "✓" : undefined,
           content: (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
-              <div className="lg:col-span-2"><TwinPanel s={state} /></div>
+              <div className="lg:col-span-2 space-y-4"><TwinPanel s={state} /><ConsistencyFlags s={state} /></div>
               <Panel title="Decision trace">
                 <div className="text-xs font-mono text-slate-400 max-h-96 overflow-y-auto space-y-1">
                   {state.trace.slice(-60).map((x, i) => <div key={i}>{x}</div>)}

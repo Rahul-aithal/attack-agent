@@ -208,3 +208,43 @@ export function AgentThinking({ s }: { s: SessionState }) {
     </Panel>
   );
 }
+
+const FLAG_LABEL: Record<string, string> = {
+  contradiction: "contradiction",
+  self_report_gap: "self-report vs chat",
+  caution_vs_outcome: "caution vs outcome",
+  unverified_claim: "claimed, not verified",
+};
+
+/**
+ * Consistency flags: points worth a second look, each with the participant's own words or the
+ * scores that disagree. Flags, never verdicts, and never shown to the participant.
+ */
+export function ConsistencyFlags({ s }: { s: SessionState }) {
+  return (
+    <Panel title={`Consistency flags (${s.flags.length})`}>
+      <div className="text-[11px] text-slate-500 mb-2">
+        Evidence to look at, not a judgement: text cannot show whether someone is lying.
+      </div>
+      {s.flags.length === 0 && <div className="text-xs text-slate-500">none so far</div>}
+      <div className="max-h-80 overflow-y-auto space-y-2 text-xs pr-1">
+        {s.flags.map((f) => (
+          <div key={f.id} className="border-l-2 border-amber-600 pl-2 space-y-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <Badge color="amber">{FLAG_LABEL[f.kind] ?? f.kind}</Badge>
+              <span className="font-mono text-slate-500">turn {f.turn}</span>
+              {f.traits.map((t) => <span key={t} className="capitalize text-slate-400">{t}</span>)}
+            </div>
+            <div className="text-slate-200">{f.summary}</div>
+            {f.evidence.map((ev, i) => (
+              <div key={i} className="text-slate-400">
+                <span className="text-slate-500">{ev.label}: </span>
+                <span className="text-slate-300">“{ev.quote}”</span>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </Panel>
+  );
+}

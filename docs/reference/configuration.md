@@ -75,6 +75,14 @@ ATTACK_AGENT_MAX_TURNS=12 bash run.sh serve    # one-off override
 | `ATTACK_AGENT_PLANNER_ENABLED` | `true` | plan each chat reply with the `planner` role |
 | `ATTACK_AGENT_SEMANTIC_REPEAT_THRESHOLD` | `0.8` | cosine similarity at which a question repeats an earlier one; tune with the `similarity` in `agent_rewrite` events |
 
+## Consistency flags
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `ATTACK_AGENT_CONSISTENCY_CHECK_ENABLED` | `true` | check each chat answer for a contradiction with earlier ones, in the background, on the `planner` route (1-2 model calls per answer) |
+| `ATTACK_AGENT_CONSISTENCY_TRAIT_GAP` | `0.3` | flag a trait when its IPIP-50 and inferred scores differ by this much (0-1 scale; 0.3 is 1.2 points on 1-5) |
+| `ATTACK_AGENT_CONSISTENCY_CAUTION_SCORE` | `0.7` | questionnaire conscientiousness at which a SUCCESS outcome is flagged as caution vs outcome |
+
 ## Signal extraction
 
 | Variable | Default | Meaning |

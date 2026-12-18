@@ -73,17 +73,30 @@ Left:
 Text cannot show whether someone is lying, so these are **flags with evidence for the
 researcher**, never verdicts, and never shown to the participant.
 
-- [ ] Contradictions: the planner returns `consistency_flags` (new answer vs earlier answer, with
-  both quotes). Show them on the dashboard and store them with the session.
-- [ ] Self-report vs behaviour: after the questionnaire, flag traits where the IPIP-50 score and
-  the inferred score differ a lot, and where self-described caution contrasts with the scenario
-  outcome.
-- [ ] Unverified claims in the scenario: a reply that says it is done but gives no sticker number
-  is marked "claimed, not verified".
-- [ ] Any new event that reveals the profile goes in `RESEARCHER_ONLY_EVENTS`
-  (`api/manager.py`), with a test that the participant stream never receives it.
-- [ ] Store new data in existing JSON fields (state, config snapshot): adding a column breaks
-  existing databases.
+Done (`engine/consistency.py`; see [Consistency flags](session-engine.md#consistency-flags)):
+
+- [x] Contradictions: a background `ContradictionChecker` (find, ground the quotes in the chat,
+  verify with only the two quotes) instead of the planner, which found none when asked as one
+  more prompt item. Shown on the dashboard and stored with the session.
+- [x] Self-report vs behaviour: after the questionnaire, traits where the IPIP-50 and inferred
+  scores differ by `consistency_trait_gap` or more, and self-described caution (chat words or
+  questionnaire conscientiousness) followed by a SUCCESS outcome.
+- [x] Unverified claims: a SUCCESS reply that says it is done with no number anywhere is flagged
+  "claimed, not verified"; `claim_status` is in the report summary.
+- [x] `consistency_flag` is in `RESEARCHER_ONLY_EVENTS`, with a test that the participant stream
+  never receives it. Also fixed: `intervention` events kept their entry's type (`steer`), so the
+  filter missed them and the participant received the researcher's note.
+- [x] Stored in the config snapshot (`consistency_flags`, `consistency_checks`, `claim_status`),
+  no new columns.
+
+Left:
+
+- [ ] Recall of the contradiction check: on 18 December `gemma3:4b` kept 3 of 6 real
+  contradictions (missed "night owl, never up before 11" vs "up at 5am every day") and
+  `llama3.2:3b` none. Re-run `ContradictionChecker` on the larger planner model once it is routed.
+- [ ] Look at the flags panel in a browser during a live session (only build-checked).
+- [ ] The caution word list (`CAUTION_PATTERNS`) is a first guess; review it against real
+  transcripts.
 
 ## Phase 4: Weakness / Training Needs report
 

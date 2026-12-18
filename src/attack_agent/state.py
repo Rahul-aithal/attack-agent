@@ -58,6 +58,13 @@ class AgentState(BaseModel):
     # (different wordings of one subject count once). Shown to researchers, never to participants.
     plans: list[dict] = Field(default_factory=list)
     covered_topics: list[str] = Field(default_factory=list)
+    # Researcher-only consistency flags with their evidence (engine/consistency.py): never
+    # verdicts, never shown to the participant. claim_status: number_given | claimed_not_verified
+    # | no_claim, for the scenario replies.
+    consistency_flags: list[dict] = Field(default_factory=list)
+    claim_status: str | None = None
+    # how the contradiction check went: checked answers, pairs found, ungrounded, rejected
+    consistency_checks: dict[str, int] = Field(default_factory=dict)
     # which example angles (per trait) have already been suggested, so they are not reused
     used_angles: dict[str, list[int]] = Field(default_factory=dict)
     # ---- resume support (the session is checkpointed to outputs/checkpoints/<id>.json) ----

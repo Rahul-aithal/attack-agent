@@ -31,6 +31,13 @@ export interface AgentPlan {
   hypotheses?: Record<string, string>;
 }
 
+// A researcher-only consistency flag (`consistency_flag` event): evidence to look at, never a verdict.
+export interface ConsistencyFlag {
+  id: number; kind: "contradiction" | "self_report_gap" | "caution_vs_outcome" | "unverified_claim";
+  turn: number; summary: string; evidence: { label: string; quote: string }[];
+  traits: string[]; source: string;
+}
+
 export interface SessionState {
   phase: string;
   chat: ChatMsg[];
@@ -58,6 +65,7 @@ export interface SessionState {
   plans: AgentPlan[];
   memory: { turn: number; topic: string | null; question: string; answer: string }[];
   rewrites: number;
+  flags: ConsistencyFlag[];
   progress?: Progress;
   /** why the profiling chat ended: stop_rule | max_turns | time_limit | researcher */
   profilingEnd?: { reason: string | null; replies: number; seconds: number };
@@ -66,7 +74,7 @@ export interface SessionState {
 
 const initial: SessionState = {
   phase: "", chat: [], streaming: "", traits: {}, stability: 0, avgConfidence: 0,
-  convergence: [], evidence: [], trace: [], awaitQuestionnaire: false, interventions: [], memory: [], plans: [], rewrites: 0,
+  convergence: [], evidence: [], trace: [], awaitQuestionnaire: false, interventions: [], memory: [], plans: [], rewrites: 0, flags: [],
 };
 
 export function detectDevice(): "mobile" | "desktop" {
@@ -107,8 +115,15 @@ export function useSession() {
         }
           break;
         case "intervention":
-          ns.interventions = [...s.interventions, e as any];
-          ns.trace = [...s.trace, `researcher: ${e.type}${e.focus ? ` → ${e.focus.join(", ")}` : ""}${e.note ? ` (“${e.note}”)` : ""}`];
+          // the event's own type is always "intervention"; what was done is in `kind`
+          ns.interventions = [...s.interventions, { ...(e as any), type: e.kind }];
+          ns.trace = [...s.trace, `researcher: ${e.kind}${e.focus ? ` → ${e.focus.join(", ")}` : ""}${e.note ? ` (“${e.note}”)` : ""}`];
+          break;
+        case "consistency_flag":
+        {
+          const flag = e as unknown as ConsistencyFlag;
+          ns.flags = s.flags.some((f) => f.id === flag.id) ? s.flags : [...s.flags, flag];
+        }
           break;
         case "participant_message":
           ns.chat = [...s.chat, { who: "participant", text: e.text }];

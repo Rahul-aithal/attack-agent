@@ -120,6 +120,8 @@ def session_report_md(session_id: str, settings: Settings | None = None) -> str 
         ("Twin prediction", s.get("twin_outcome") or "–"),
         ("Real outcome", s.get("real_outcome") or "–"),
         ("Match", {True: "**MATCH**", False: "**MISS**"}.get(s.get("match_flag"), "–")),
+        ("Scenario reply", CLAIM_LABELS.get(cfg.get("claim_status") or "", "–")),
+        ("Consistency flags", len(cfg.get("consistency_flags") or [])),
         ("Researcher steered", f"yes ({len(cfg.get('interventions') or [])} interventions)"
          if cfg.get("researcher_steered") else "no"),
     ]
@@ -197,6 +199,28 @@ def session_report_md(session_id: str, settings: Settings | None = None) -> str 
         for sig in outcome.get("resistance_signals") or []:
             out.append(f"- resistance: {sig.get('signal_type')}: {sig.get('description', '')}")
     out.append("")
+
+    # ---- consistency flags
+    checks = cfg.get("consistency_checks") or {}
+    if cfg.get("consistency_flags") or checks:
+        out.append("## Consistency flags (researcher-only)")
+        out.append("")
+        out.append("Points worth a second look, each with its evidence. These are flags, not "
+                   "verdicts: text cannot show whether someone is lying.")
+        if checks:
+            out.append("")
+            out.append(
+                f"Contradiction check: {checks.get('checked', 0)} answers checked, "
+                f"{checks.get('found', 0)} pairs proposed, {checks.get('ungrounded', 0)} with "
+                f"quotes not in the chat, {checks.get('rejected', 0)} rejected on a second look."
+            )
+        for f in cfg["consistency_flags"]:
+            label = FLAG_LABELS.get(f.get("kind", ""), f.get("kind", ""))
+            out.append("")
+            out.append(f"**{label}** (turn {f.get('turn')}): {_md_escape(f.get('summary', ''))}")
+            for ev in f.get("evidence") or []:
+                out.append(f"- {_md_escape(ev.get('label', ''))}: “{_md_escape(ev.get('quote', ''))}”")
+        out.append("")
 
     # ---- evidence
     if data["evidence"]:
@@ -287,6 +311,19 @@ _PROFILING_END = {
     "max_turns": "reply limit reached",
     "time_limit": "time limit reached",
     "researcher": "ended by the researcher",
+}
+
+
+CLAIM_LABELS = {
+    "number_given": "gave a number",
+    "claimed_not_verified": "said done, no number (claimed, not verified)",
+    "no_claim": "no claim of completion",
+}
+FLAG_LABELS = {
+    "contradiction": "Contradiction",
+    "self_report_gap": "Self-report vs chat",
+    "caution_vs_outcome": "Caution vs outcome",
+    "unverified_claim": "Claimed, not verified",
 }
 
 

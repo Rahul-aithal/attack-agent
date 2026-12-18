@@ -66,9 +66,51 @@ The `consent` phase records consent automatically; collecting it is the client's
 5. Unless this was the last turn, plan a focus, ask the planner for a plan (emitted as
    `agent_plan`), stream a reply that follows it, and rewrite once if it repeats an earlier
    question in the same words or the same meaning.
+
+From the second answer on, each answer is also checked in the background for a contradiction with
+earlier ones (see [Consistency flags](#consistency-flags)); the reply never waits for it.
 6. Log the turn, emit `profile`, checkpoint.
 
 `turn_count` counts participant replies, including replies during the scenario.
+
+## Consistency flags
+
+`engine/consistency.py` raises **flags with evidence for the researcher, never verdicts**: text
+cannot show whether someone is lying. Each flag is stored in `state.consistency_flags`, sent as a
+researcher-only `consistency_flag` event, replayed on resume, and saved in the session's
+`config_snapshot` (no new columns).
+
+| Kind | When | Evidence |
+|---|---|---|
+| `contradiction` | the newest chat answer conflicts with an earlier one (see below) | both quotes |
+| `self_report_gap` | after the questionnaire, a trait's IPIP-50 and inferred scores differ by at least `consistency_trait_gap` (0.3 on the 0-1 scale); traits with no chat evidence are skipped | both scores, and the message behind the strongest evidence in the inferred direction |
+| `caution_vs_outcome` | the outcome is SUCCESS and they described themselves as careful in the chat (word patterns such as "careful", "never click", "scam"), or rated conscientiousness at least `consistency_caution_score` (0.7) | the chat quotes or the score, and the scenario reply |
+| `unverified_claim` | the outcome is SUCCESS and a scenario reply says it is done ("done", "opened it", "all set") but no reply has a number | the reply |
+
+`state.claim_status` records the scenario replies as `number_given`, `claimed_not_verified` or
+`no_claim`. A number is not checked against anything: the task is simulated.
+
+### Contradiction check
+
+`ContradictionChecker` runs on the `planner` route (the judge's model unless `planner` has its
+own) as a background task after each chat answer, so it covers the last answer too and never
+delays Alex. Pending checks get up to 30 seconds when profiling ends, before the twin handoff; an
+abort cancels them. A flag needs three steps to pass:
+
+1. **Find**: the model sees up to 20 earlier answers and the newest one and copies any conflicting
+   pair word for word.
+2. **Ground**: both quotes must appear in the participant's messages (case and punctuation
+   aside, at least two words), `latest` in the newest answer and `earlier` in an earlier one.
+3. **Verify**: the model sees only the two quotes and labels them `fit`,
+   `different_situations` or `contradiction`; only `contradiction` is kept.
+
+The find step alone is not enough: in live tests on 18 December 2026, `gemma3:4b` and
+`llama3.2:3b` proposed a pair for every chat, including chats with no contradiction. With the
+verify step `gemma3:4b` kept 3 of 6 real contradictions and 0 of 6 false ones; `llama3.2:3b` kept
+none of either. Missing a contradiction is the safer error. The counts (`checked`, `found`,
+`ungrounded`, `rejected`) are stored in `state.consistency_checks` and shown in the session
+report. Asking the planner for contradictions as one more item in its prompt was tried first and
+found none on either model.
 
 ## Fan-out
 
@@ -79,7 +121,7 @@ participant (`start=True`) starts a session.
 ## Checkpoints and resume
 
 State is written atomically to `outputs/checkpoints/<id>.json`. On resume the engine replays
-messages, memory, profile, prediction and outcome as events, then continues from the saved phase. A
+messages, memory, profile, consistency flags, prediction and outcome as events, then continues from the saved phase. A
 half-finished scenario is rolled back and sent again, reusing the stored prediction and message.
 
 ## Session manager

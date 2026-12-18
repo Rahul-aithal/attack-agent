@@ -26,7 +26,6 @@ The server is designed for a trusted study network.
 
 | Issue | Effect |
 |---|---|
-| Live steering events (type `steer` / `finish_profiling`) bypass the researcher-only filter | the participant's connection receives the focus and note; fix `_log_intervention` so `kind` does not overwrite `type` |
 | Session stream, `/abort` and `/questionnaire` need no token | anyone with a session ID can act as the participant |
 | Participant streams hide live trait events but still carry `scenario_message` (principle and reason), `outcome` (twin prediction) and `questionnaire_result` (inferred scores) | visible in browser developer tools |
 | `GET /sessions/{id}` returns outcome and match without a token | minor disclosure |

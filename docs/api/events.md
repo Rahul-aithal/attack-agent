@@ -38,13 +38,8 @@ Every engine event has `type` and `session_id`.
 | `memory` | `turn`, `topic`, `question`, `answer` | answered question |
 | `agent_rewrite` | `turn`, `repeated`, `draft`, `fixed`, `similarity`, `method` (`words` or `meaning`) | repeat guard fired |
 | `twin_prediction` | `predicted_outcome`, `confidence`, `first_reaction`, `principles`, `reasoning`, `source`, `samples` | prediction (`source` `degenerate` or `fallback` is not a real prediction) |
-| `intervention` | `turn`, `phase`, `at`, `focus`, `note`; see note | researcher action |
-
-> [!WARNING]
-> A live intervention does **not** arrive as `intervention`. The stored entry overwrites `type`, so
-> it arrives as `steer` or `finish_profiling`. Because the filter looks for `intervention`, the
-> **participant also receives it**, including the researcher's note. The UI shows it to neither:
-> the participant page ignores it, and the dashboard misses its `intervention` handler.
+| `intervention` | `kind` (`steer` or `finish_profiling`), `turn`, `phase`, `at`, `focus`, `note` | researcher action |
+| `consistency_flag` | `id`, `kind` (`contradiction`, `self_report_gap`, `caution_vs_outcome`, `unverified_claim`), `turn`, `summary`, `evidence` (list of `label`, `quote`), `traits`, `source` | a point worth a second look, with its evidence; never a verdict (see [Consistency flags](../developer-manual/session-engine.md#consistency-flags)) |
 
 `progress.time_limit_seconds`, `seconds_left` and `deadline_at` are `null` when there is no time
 limit. `time_bound` is true when the clock, not the stop rule, is expected to end the chat; the
@@ -69,6 +64,13 @@ expected replies and seconds are then capped by the time left.
 {"type": "scenario_message", "session_id": "sess_…", "message": "By the way, …",
  "principle": "authority", "reason": "literature_map: …", "from_agent": true,
  "exchange": 1, "max_exchanges": 2}
+```
+
+```json
+{"type": "consistency_flag", "session_id": "sess_…", "id": 1, "kind": "contradiction",
+ "turn": 6, "summary": "planning: always vs never", "traits": [], "source": "planner",
+ "evidence": [{"label": "turn 2", "quote": "I always plan ahead"},
+              {"label": "turn 6", "quote": "I never plan anything"}]}
 ```
 
 ```json

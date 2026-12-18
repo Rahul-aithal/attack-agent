@@ -61,6 +61,20 @@ class FakeProvider(Provider):
         if self.fail:
             raise RuntimeError("fake failure")
         prompt = " ".join(m["content"] for m in messages).lower()
+        if "makes impossible" in prompt:  # contradiction finder
+            # quotes the chat when it holds a contradiction, plus one invented quote that must
+            # be dropped as ungrounded
+            latest = prompt.split("newest answer:", 1)[1]
+            found = "always plan ahead" in prompt and "never plan" in latest
+            return json.dumps({"contradictions": [
+                {"earlier": "I always plan ahead", "latest": "I never plan anything",
+                 "note": "planning: always vs never"},
+                {"earlier": "I love spreadsheets", "latest": "I never plan anything",
+                 "note": "invented"},
+            ] if found else []})
+        if "pick the one label" in prompt:  # contradiction verifier
+            both = "always plan" in prompt and "never plan" in prompt
+            return json.dumps({"label": "contradiction" if both else "fit"})
         if "you do not write the message" in prompt:  # conversation planner
             return json.dumps({
                 "last_topic": "Weekend",

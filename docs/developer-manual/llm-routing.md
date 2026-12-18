@@ -15,7 +15,7 @@ order: 3
 | `twin` | persona simulation | 0.45 |
 | `judge` | classifying simulated and real replies | 0.2 |
 | `sim_participant` | synthetic participants | 0.7 chat, 0.2 questionnaire |
-| `planner` | the plan behind each chat reply (`engine/planner.py`) | 0.3 |
+| `planner` | the plan behind each chat reply (`engine/planner.py`) and the contradiction check (`engine/consistency.py`) | 0.3 (check 0.2, then 0) |
 | `embed` | embeddings for the meaning-based repeat check | n/a |
 
 `planner` borrows the `judge` routes when it has none of its own, so by default it runs on a

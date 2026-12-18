@@ -10,7 +10,7 @@ DEBRIEF -> COMPLETE (or ABORTED).
 Event types emitted (each a dict with a ``type`` key):
   phase_change, agent_message, agent_token, trait_update, profile, await_message,
   profiling_end, twin_prediction, scenario_message, outcome, await_questionnaire, questionnaire_result,
-  debrief, complete, error, aborted
+  consistency_flag, debrief, complete, error, aborted
 """
 
 from __future__ import annotations
@@ -26,6 +26,7 @@ from typing import Any
 from loguru import logger
 
 from attack_agent.config import Settings, get_settings
+from attack_agent.engine import consistency
 from attack_agent.engine.conversation import RepeatChecker, extract_questions
 from attack_agent.engine.evaluator import OutcomeEvaluator
 from attack_agent.engine.llm import RoleClient, Router, current_session_id
@@ -81,6 +82,8 @@ class SessionEngine:
             sender=self.settings.scenario_sender,
         )
         self.planner = ConversationPlanner(RoleClient(router, "planner"))
+        self.contradictions = consistency.ContradictionChecker(RoleClient(router, "planner"))
+        self._checks: set[asyncio.Task] = set()  # background contradiction checks
         self.repeats = RepeatChecker(
             RoleClient(router, "embed") if router.roles.get("embed") else None,
             threshold=self.settings.semantic_repeat_threshold,
@@ -207,7 +210,10 @@ class SessionEngine:
             **data,
         }
         self.state.interventions.append(entry)
-        self._publish({"type": "intervention", "session_id": self.session_id, **entry})
+        # "type" stays "intervention" (the entry's own type is sent as "kind") so the
+        # researcher-only filter always catches it
+        self._publish({"session_id": self.session_id, **entry, "type": "intervention",
+                       "kind": kind})
 
     async def wait(self) -> AgentState:
         if self._task is not None:
@@ -269,6 +275,8 @@ class SessionEngine:
                            **s.plans[-1], "covered_topics": s.covered_topics})
         if s.turn_count:
             await self._profile_event()
+        for flag in s.consistency_flags:
+            await self._emit("consistency_flag", **flag)
         if s.twin_prediction:
             p = s.twin_prediction
             await self._emit(
@@ -430,6 +438,7 @@ class SessionEngine:
             logger.exception("session {} failed", self.session_id)
             await self._emit("error", message=str(exc))
         finally:
+            self._cancel_checks()
             current_session_id.reset(token)
             self._publish(DONE)
 
@@ -455,7 +464,9 @@ class SessionEngine:
                 self._fold_clock()
                 self._clock_start = None
             if not finished:
+                self._cancel_checks()
                 return await self._do_abort()
+            await self._settle_checks()
             await self._emit("profiling_end", reason=s.profiling_end, replies=s.turn_count,
                              seconds=round(s.chat_seconds))
 
@@ -575,8 +586,41 @@ class SessionEngine:
         self._checkpoint()
         return principle, reason, effectiveness
 
+    async def _add_flags(self, flags: list[dict | None]) -> None:
+        """Store consistency flags and send each to researchers (never to the participant)."""
+        for flag in consistency.add_flags(self.state, flags):
+            await self._emit("consistency_flag", **flag)
+
+    async def _check_contradictions(self, answers: list[str]) -> None:
+        try:
+            flags, stats = await self.contradictions.check(answers, self.state.consistency_flags)
+        except Exception as exc:  # never let a researcher-only check break the session
+            logger.warning("contradiction check failed: {}", exc)
+            return
+        counts = self.state.consistency_checks
+        counts["checked"] = counts.get("checked", 0) + 1
+        for key, value in stats.items():
+            counts[key] = counts.get(key, 0) + value
+        await self._add_flags(list(flags))
+
+    async def _settle_checks(self, timeout: float = 30.0) -> None:
+        """Let background contradiction checks finish (or cancel them after ``timeout``)."""
+        if self._checks:
+            await asyncio.wait(set(self._checks), timeout=timeout)
+        self._cancel_checks()
+
+    def _cancel_checks(self) -> None:
+        for task in list(self._checks):
+            task.cancel()
+
     async def _evaluation(self, principle) -> None:
         await self._set_phase(Phase.EVALUATION)
+        replies = [x["participant"] for x in self.state.scenario_exchanges]
+        self.state.claim_status = consistency.claim_status(replies) if replies else None
+        await self._add_flags([
+            consistency.unverified_claim_flag(self.state),
+            consistency.caution_chat_flag(self.state),
+        ])
         pred = self.state.twin_prediction
         # A placeholder/fallback "prediction" was never really made, so it can't match or miss.
         if self.state.real_outcome and pred and pred.source in ("model", "manual"):
@@ -622,6 +666,12 @@ class SessionEngine:
         state.turn_count += 1
         self._remember_answer(text)
         state.conversation_history.append({"role": "user", "content": text})
+        answers = consistency.profiling_answers(state)
+        if self.settings.consistency_check_enabled and len(answers) >= 2:
+            # researcher-only and slow on small models, so it never holds up Alex's reply
+            task = asyncio.create_task(self._check_contradictions(answers))
+            self._checks.add(task)
+            task.add_done_callback(self._checks.discard)
 
         analysis = await self.loop.observe(state, text)
         trait_updates = self.loop.reason(state, analysis)
@@ -788,6 +838,12 @@ class SessionEngine:
             self_report_1_5=result.scores_1_5,
             comparison=comparison,
         )
+        await self._add_flags([
+            *consistency.self_report_flags(self.state, self.settings.consistency_trait_gap),
+            consistency.caution_self_report_flag(
+                self.state, self.settings.consistency_caution_score
+            ),
+        ])
 
     def _compare_profiles(self, self_report_0_1: dict[str, float]) -> dict:
         diffs = {}

@@ -35,7 +35,7 @@ PERSIST_RETRY_SECONDS = (2, 10)  # waits between attempts to save a finished ses
 # the participant never sees their own profile mid-study (it would bias their behaviour).
 RESEARCHER_ONLY_EVENTS = {
     "trait_update", "profile", "twin_prediction", "agent_plan", "intervention", "memory",
-    "agent_rewrite", "profiling_end",
+    "agent_rewrite", "profiling_end", "consistency_flag",
 }
 
 
@@ -412,6 +412,9 @@ class SessionManager:
                         "memory": engine.state.memory,
                         "plans": engine.state.plans,
                         "covered_topics": engine.state.covered_topics,
+                        "consistency_flags": engine.state.consistency_flags,
+                        "claim_status": engine.state.claim_status,
+                        "consistency_checks": engine.state.consistency_checks,
                         "twin": (
                             {
                                 "source": engine.state.twin_prediction.source,
@@ -457,6 +460,9 @@ class SessionManager:
             "chat_time_limit_minutes": s.chat_time_limit_minutes,
             "scenario_sender": s.scenario_sender,
             "scenario_max_exchanges": s.scenario_max_exchanges,
+            "consistency_check_enabled": s.consistency_check_enabled,
+            "consistency_trait_gap": s.consistency_trait_gap,
+            "consistency_caution_score": s.consistency_caution_score,
             "routing": {role: [str(r) for r in routes] for role, routes in self.router.roles.items()},
         }
 
