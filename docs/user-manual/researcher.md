@@ -56,8 +56,21 @@ The rest is in tabs:
 |---|---|
 | **Conversation** | transcript (`A` agent, `P` participant, `SCN` scenario), question and answer memory, agent thinking, consistency flags, topic coverage and steering, live Big Five radar |
 | **Personality** | Big Five radar (self-report overlaid after the questionnaire), how the scores settled reply by reply, evidence |
-| **Twin & outcome** | prediction, agreement, every simulated reply, then MATCH or MISS; consistency flags; decision trace |
+| **Twin & outcome** | prediction, agreement, every simulated reply, then MATCH or MISS; weakness / training needs; consistency flags; decision trace |
 | **Models & machines** | this session's model calls, node status, laptop load |
+
+## Weakness / training needs
+
+Once the participant has answered the simulated request, the **Twin & outcome** tab shows the
+training report: a personality summary, what happened in the scenario, how that compares with the
+twin's prediction, key weaknesses, strengths and up to three recommended training points. It is
+updated after the questionnaire.
+
+Every weakness quotes the session. **Observed** weaknesses come from what the participant did in
+the scenario and rank first. **Trait hypothesis** items come from confident trait scores and the
+persuasion literature; they are unverified, and they drop to low priority when the participant
+refused. If the twin's prediction was not a real one (for example `degenerate`), the report says
+so instead of comparing.
 
 ## Consistency flags
 

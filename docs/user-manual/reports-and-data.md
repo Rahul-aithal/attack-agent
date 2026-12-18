@@ -17,7 +17,7 @@ something goes wrong, the reason appears there instead and the dashboard stays o
 
 | Report | Dashboard | Contents |
 |---|---|---|
-| Session | **Report: view · .md · PDF** | summary (including how long the chat ran and why it ended), profile against self-report, twin and outcome, consistency flags with their evidence, strongest evidence, memory, interventions, model calls, transcript |
+| Session | **Report: view · .md · PDF** | summary (including how long the chat ran and why it ended), profile against self-report, twin and outcome, weakness / training needs, consistency flags with their evidence, strongest evidence, memory, interventions, model calls, transcript |
 | Study | **Study report** | session counts, match rate by principle and mode, outcomes, profiling error and correlation, model performance, session list |
 
 The study report excludes synthetic participants unless you add `synthetic=true`, and bases headline

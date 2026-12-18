@@ -129,9 +129,14 @@ The judge returns outcome, confidence, rationale and resistance signals. If that
 rules decide and `judged_by` is `rules`. Validate the judge against hand labels before relying on
 match rates.
 
+Each entry in `state.scenario_exchanges` records the judge's `outcome` for that reply, so the
+first reaction and the final outcome can be told apart (the
+[training report](session-engine.md#weakness--training-needs-report) uses this).
+
 ## Adding a principle
 
 1. Add it to `StrategyPrinciple` in `schemas/simulation.py`.
-2. Add its brief to `SCENARIO_BRIEFS`.
+2. Add its brief to `SCENARIO_BRIEFS`, and its label and training line to `PRINCIPLE_LABELS` and
+   `PRINCIPLE_TRAINING` in `engine/training.py`.
 3. Optionally add a row to `strategy_map.yaml`.
 4. Add tests.

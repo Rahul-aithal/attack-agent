@@ -65,6 +65,9 @@ class AgentState(BaseModel):
     claim_status: str | None = None
     # how the contradiction check went: checked answers, pairs found, ungrounded, rejected
     consistency_checks: dict[str, int] = Field(default_factory=dict)
+    # Weakness / Training Needs report (engine/training.py), built once the real outcome is known
+    # and rebuilt after the questionnaire. Researcher-only.
+    training_report: dict | None = None
     # which example angles (per trait) have already been suggested, so they are not reused
     used_angles: dict[str, list[int]] = Field(default_factory=dict)
     # ---- resume support (the session is checkpointed to outputs/checkpoints/<id>.json) ----

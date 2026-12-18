@@ -200,6 +200,10 @@ def session_report_md(session_id: str, settings: Settings | None = None) -> str 
             out.append(f"- resistance: {sig.get('signal_type')}: {sig.get('description', '')}")
     out.append("")
 
+    # ---- weakness / training needs
+    if cfg.get("training_report"):
+        out += training_report_md(cfg["training_report"])
+
     # ---- consistency flags
     checks = cfg.get("consistency_checks") or {}
     if cfg.get("consistency_flags") or checks:
@@ -312,6 +316,61 @@ _PROFILING_END = {
     "time_limit": "time limit reached",
     "researcher": "ended by the researcher",
 }
+
+
+def training_report_md(report: dict) -> list[str]:
+    """The Weakness / Training Needs section of a session report."""
+    out = ["## Weakness / training needs", ""]
+    personality = report.get("personality_summary") or {}
+    scenario = report.get("scenario_result") or {}
+    twin = report.get("twin_prediction") or {}
+    out.append(f"**Personality:** {_md_escape(personality.get('text', '–'))}")
+    out.append("")
+    appeal = f" ({scenario['principle_label']} appeal)" if scenario.get("principle_label") else ""
+    out.append(f"**Scenario{appeal}:** {_md_escape(scenario.get('summary', '–'))}")
+    out.append("")
+    usable = "" if twin.get("reliable") else " (not a real prediction)"
+    out.append(f"**Twin prediction:** {twin.get('predicted') or '–'}{usable}. "
+               f"{_md_escape(twin.get('gap', ''))}")
+    out.append("")
+    out.append("### Key weaknesses")
+    out.append("")
+    weaknesses = report.get("key_weaknesses") or []
+    if not weaknesses:
+        out.append("None observed.")
+    for i, w in enumerate(weaknesses, 1):
+        basis = ("observed in the scenario" if w.get("basis") == "observed"
+                 else "trait-based hypothesis, unverified")
+        traits = f"; related traits: {', '.join(w['related_traits'])}" if w.get(
+            "related_traits") else ""
+        note = f"; {w['note']}" if w.get("note") else ""
+        out.append(f"{i}. **{_md_escape(w.get('area', ''))}** ({w.get('priority')} priority, "
+                   f"{basis}{traits}{note})")
+        for ev in w.get("evidence") or []:
+            out.append(f"   - {_md_escape(ev.get('label', ''))}: “{_md_escape(ev.get('quote', ''))}”")
+        out.append(f"   - Training: {_md_escape(w.get('training_suggestion', ''))}")
+    out.append("")
+    out.append("### Strengths")
+    out.append("")
+    strengths = report.get("strengths") or []
+    if not strengths:
+        out.append("None observed.")
+    for st in strengths:
+        quotes = "; ".join(f"{_md_escape(e.get('label', ''))}: “{_md_escape(e.get('quote', ''))}”"
+                           for e in st.get("evidence") or [])
+        out.append(f"- **{_md_escape(st.get('area', ''))}**: {quotes}")
+    out.append("")
+    out.append("### Recommended training focus")
+    out.append("")
+    for i, f in enumerate(report.get("recommended_training_focus") or [], 1):
+        out.append(f"{i}. {_md_escape(f)}")
+    if report.get("caveats"):
+        out.append("")
+        out.append("**Caveats:**")
+        for c in report["caveats"]:
+            out.append(f"- {_md_escape(c)}")
+    out.append("")
+    return out
 
 
 CLAIM_LABELS = {

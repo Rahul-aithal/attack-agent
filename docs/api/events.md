@@ -39,6 +39,7 @@ Every engine event has `type` and `session_id`.
 | `agent_rewrite` | `turn`, `repeated`, `draft`, `fixed`, `similarity`, `method` (`words` or `meaning`) | repeat guard fired |
 | `twin_prediction` | `predicted_outcome`, `confidence`, `first_reaction`, `principles`, `reasoning`, `source`, `samples` | prediction (`source` `degenerate` or `fallback` is not a real prediction) |
 | `intervention` | `kind` (`steer` or `finish_profiling`), `turn`, `phase`, `at`, `focus`, `note` | researcher action |
+| `training_report` | `personality_summary`, `scenario_result`, `twin_prediction`, `key_weaknesses`, `strengths`, `recommended_training_focus`, `caveats`, `includes_self_report` | the Weakness / Training Needs report; sent after the outcome and again after the questionnaire (see [the report](../developer-manual/session-engine.md#weakness--training-needs-report)) |
 | `consistency_flag` | `id`, `kind` (`contradiction`, `self_report_gap`, `caution_vs_outcome`, `unverified_claim`), `turn`, `summary`, `evidence` (list of `label`, `quote`), `traits`, `source` | a point worth a second look, with its evidence; never a verdict (see [Consistency flags](../developer-manual/session-engine.md#consistency-flags)) |
 
 `progress.time_limit_seconds`, `seconds_left` and `deadline_at` are `null` when there is no time

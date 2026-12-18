@@ -38,6 +38,19 @@ export interface ConsistencyFlag {
   traits: string[]; source: string;
 }
 
+export interface Quote { label: string; quote: string }
+// Weakness / Training Needs report (researcher-only `training_report` event).
+export interface TrainingReport {
+  personality_summary: { text: string; traits: Record<string, { score_1_5: number; level: string; confidence: number; uncertain: boolean; self_report_1_5: number | null }> };
+  scenario_result: { principle: string | null; principle_label: string | null; outcome: string | null; first_reaction: string | null; exchanges: number; claim_status: string | null; judged_by: string | null; summary: string };
+  twin_prediction: { predicted: string | null; first_reaction?: string | null; source: string | null; reliable: boolean; match: boolean | null; gap: string };
+  key_weaknesses: { area: string; evidence: Quote[]; related_traits: string[]; training_suggestion: string; basis: "observed" | "trait_hypothesis"; priority: "high" | "medium" | "low"; note?: string }[];
+  strengths: { area: string; evidence: Quote[] }[];
+  recommended_training_focus: string[];
+  caveats: string[];
+  includes_self_report: boolean;
+}
+
 export interface SessionState {
   phase: string;
   chat: ChatMsg[];
@@ -66,6 +79,7 @@ export interface SessionState {
   memory: { turn: number; topic: string | null; question: string; answer: string }[];
   rewrites: number;
   flags: ConsistencyFlag[];
+  training?: TrainingReport;
   progress?: Progress;
   /** why the profiling chat ended: stop_rule | max_turns | time_limit | researcher */
   profilingEnd?: { reason: string | null; replies: number; seconds: number };
@@ -123,6 +137,12 @@ export function useSession() {
         {
           const flag = e as unknown as ConsistencyFlag;
           ns.flags = s.flags.some((f) => f.id === flag.id) ? s.flags : [...s.flags, flag];
+        }
+          break;
+        case "training_report":
+        {
+          const { type: _t, session_id: _s, ...report } = e;
+          ns.training = report as unknown as TrainingReport;
         }
           break;
         case "participant_message":

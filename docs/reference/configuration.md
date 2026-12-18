@@ -83,6 +83,12 @@ ATTACK_AGENT_MAX_TURNS=12 bash run.sh serve    # one-off override
 | `ATTACK_AGENT_CONSISTENCY_TRAIT_GAP` | `0.3` | flag a trait when its IPIP-50 and inferred scores differ by this much (0-1 scale; 0.3 is 1.2 points on 1-5) |
 | `ATTACK_AGENT_CONSISTENCY_CAUTION_SCORE` | `0.7` | questionnaire conscientiousness at which a SUCCESS outcome is flagged as caution vs outcome |
 
+## Weakness / training needs report
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `ATTACK_AGENT_TRAINING_TRAIT_LEVEL` | `0.65` | a confident trait score at or above this is high, at or below 1 minus this is low (0-1 scale) |
+
 ## Signal extraction
 
 | Variable | Default | Meaning |

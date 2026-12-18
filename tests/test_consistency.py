@@ -278,7 +278,7 @@ def test_participant_stream_never_receives_consistency_flags(client):
         except WebSocketDisconnect:
             pass
     assert "debrief" in seen
-    assert "consistency_flag" not in seen and "intervention" not in seen
+    assert not seen & {"consistency_flag", "intervention", "training_report"}
     # ...but the flag was raised and stored with the session for researchers
     export = client.get(f"/sessions/{sid}/export", headers={"X-Admin-Token": "tok"}).json()
     snapshot = export["session"]["config_snapshot"]
@@ -290,3 +290,5 @@ def test_participant_stream_never_receives_consistency_flags(client):
     assert "“I never plan anything”" in report
     assert "claimed, not verified" in report
     assert "Contradiction check: 2 answers checked" in report
+    assert "## Weakness / training needs" in report
+    assert snapshot["training_report"]["scenario_result"]["exchanges"] >= 1

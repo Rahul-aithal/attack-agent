@@ -74,6 +74,10 @@ class Settings(BaseSettings):
     # questionnaire conscientiousness at or above this counts as "describes themselves as careful"
     consistency_caution_score: float = 0.7
 
+    # ---- weakness / training needs report ----
+    # a confident trait score at or above this is "high", at or below 1 - this is "low" (0-1)
+    training_trait_level: float = 0.65
+
     # ---- signal extraction ----
     extractor_mode: Literal["llm", "keyword"] = "llm"
     min_evidence_strength: float = 0.4

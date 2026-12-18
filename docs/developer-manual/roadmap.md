@@ -100,15 +100,27 @@ Left:
 
 ## Phase 4: Weakness / Training Needs report
 
-From `AGENTS.md`. Not started.
+From `AGENTS.md`. Done (`engine/training.py`; see
+[the report](session-engine.md#weakness--training-needs-report)):
 
-- [ ] After the real outcome, build a report: personality summary, scenario result, twin
-  prediction, `key_weaknesses` (each with `area`, `evidence` quote from the session,
-  `related_traits`, `training_suggestion`), `strengths`, `recommended_training_focus`.
-- [ ] Every weakness quotes real session text; test that no evidence is invented.
-- [ ] Include the twin-vs-real gap, and skip or flag the report when the prediction is
-  `degenerate` or `fallback`.
-- [ ] Add it to the session report (`reports.py`) and the dashboard.
+- [x] After the real outcome (and again after the questionnaire), a report with personality
+  summary, scenario result, twin prediction, `key_weaknesses` (`area`, `evidence`,
+  `related_traits`, `training_suggestion`, plus `basis` and `priority`), `strengths`,
+  `recommended_training_focus` and `caveats`.
+- [x] No model call: every weakness and strength quotes session text, and a test checks each
+  quote against the session. Observed behaviour ranks above trait-based hypotheses.
+- [x] Twin-vs-real gap (more susceptible / more resistant / matched); no comparison and a caveat
+  when the prediction is `degenerate`, `fallback` or `default`.
+- [x] In the session report (Markdown and PDF) and on the dashboard (Twin & outcome tab).
+- [x] Each scenario exchange stores its own judged outcome, so the first reaction is known.
+
+Left:
+
+- [ ] Review the training lines (`PRINCIPLE_TRAINING`, `TRAIT_RISKS` in `engine/training.py`)
+  with a security-awareness source before using the report outside the study team.
+- [ ] Check the report on real sessions, including the regression session
+  `sess_20261126_104454_562179` once its data is available locally.
+- [ ] Optional: an aggregate "training needs" table in the study report (weakness areas by count).
 
 ## Phase 5: participant chat that reads naturally
 

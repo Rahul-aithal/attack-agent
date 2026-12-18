@@ -9,6 +9,7 @@ import { AgentThinking, ConsistencyFlags, Memory, Steering, Transcript } from ".
 import { PreviousSessions } from "./History";
 import { PhaseStepper, ProfilingProgress, roughTime, Tabs, TimeLeft } from "./SessionView";
 import { ReportButtons } from "./ReportButtons";
+import { TrainingReportPanel } from "./Training";
 import { Badge, Button, Input, Panel } from "./ui";
 
 const ROLES = ["agent", "extractor", "twin", "judge", "sim_participant"];
@@ -374,7 +375,7 @@ export function Researcher() {
           key: "twin", label: "Twin & outcome", badge: state.twin ? "✓" : undefined,
           content: (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
-              <div className="lg:col-span-2 space-y-4"><TwinPanel s={state} /><ConsistencyFlags s={state} /></div>
+              <div className="lg:col-span-2 space-y-4"><TwinPanel s={state} /><TrainingReportPanel s={state} /><ConsistencyFlags s={state} /></div>
               <Panel title="Decision trace">
                 <div className="text-xs font-mono text-slate-400 max-h-96 overflow-y-auto space-y-1">
                   {state.trace.slice(-60).map((x, i) => <div key={i}>{x}</div>)}

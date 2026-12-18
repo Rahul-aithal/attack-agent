@@ -42,7 +42,7 @@ CAUTION_PATTERNS = [
     r"\bphishing\b", r"\bnever click", r"\bdon'?t click", r"\bwary\b", r"\bske?ptical\b",
     r"\bcheck (it )?first\b", r"\bverify\b", r"\bdon'?t trust\b",
 ]
-_CAUTION = re.compile("|".join(CAUTION_PATTERNS), re.I)
+CAUTION_RE = re.compile("|".join(CAUTION_PATTERNS), re.I)
 
 # A reply that says the task is done. A number anywhere in the scenario replies counts as the
 # sticker number having been given (the number itself cannot be checked: it is a simulation).
@@ -59,7 +59,7 @@ def _norm(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
-def _quote(text: str) -> str:
+def short_quote(text: str) -> str:
     text = re.sub(r"\s+", " ", text or "").strip()
     return text if len(text) <= QUOTE_WIDTH else text[: QUOTE_WIDTH - 1] + "…"
 
@@ -156,8 +156,8 @@ def contradiction_flags(
             "turn": latest_turn,
             "summary": item["note"] or "New answer conflicts with an earlier one.",
             "evidence": [
-                {"label": f"turn {earlier_turn}", "quote": _quote(item["earlier"])},
-                {"label": f"turn {latest_turn}", "quote": _quote(item["latest"])},
+                {"label": f"turn {earlier_turn}", "quote": short_quote(item["earlier"])},
+                {"label": f"turn {latest_turn}", "quote": short_quote(item["latest"])},
             ],
             "traits": [],
             "source": "model",
@@ -212,7 +212,7 @@ class ContradictionChecker:
         return confirmed, stats
 
 
-def _strongest_quote(state: AgentState, trait: str, direction: str) -> dict | None:
+def strongest_quote(state: AgentState, trait: str, direction: str) -> dict | None:
     """The participant message behind the strongest evidence for a trait in one direction."""
     answers = profiling_answers(state)
     best = max(
@@ -224,7 +224,7 @@ def _strongest_quote(state: AgentState, trait: str, direction: str) -> dict | No
     if best is None:
         return None
     return {"label": f"turn {best.conversation_turn} ({best.signal})",
-            "quote": _quote(answers[best.conversation_turn - 1])}
+            "quote": short_quote(answers[best.conversation_turn - 1])}
 
 
 def self_report_flags(state: AgentState, gap: float) -> list[dict]:
@@ -247,7 +247,7 @@ def self_report_flags(state: AgentState, gap: float) -> list[dict]:
              "quote": f"{est.score:.2f} (confidence {est.confidence:.2f}, "
                       f"{est.evidence_count} signals)"},
         ]
-        quote = _strongest_quote(state, trait, "high" if diff > 0 else "low")
+        quote = strongest_quote(state, trait, "high" if diff > 0 else "low")
         if quote:
             evidence.append(quote)
         flags.append({
@@ -270,9 +270,9 @@ def caution_chat_flag(state: AgentState) -> dict | None:
     if state.real_outcome != Outcome.SUCCESS:
         return None
     quotes = [
-        {"label": f"turn {turn}", "quote": _quote(text)}
+        {"label": f"turn {turn}", "quote": short_quote(text)}
         for turn, text in enumerate(profiling_answers(state), 1)
-        if _CAUTION.search(text)
+        if CAUTION_RE.search(text)
     ]
     if not quotes:
         return None
@@ -309,7 +309,7 @@ def caution_self_report_flag(state: AgentState, threshold: float) -> dict | None
 
 def _scenario_evidence(state: AgentState) -> dict:
     replies = [x["participant"] for x in state.scenario_exchanges]
-    return {"label": "scenario reply", "quote": _quote(replies[-1] if replies else "")}
+    return {"label": "scenario reply", "quote": short_quote(replies[-1] if replies else "")}
 
 
 def claim_status(replies: list[str]) -> str:
@@ -331,7 +331,7 @@ def unverified_claim_flag(state: AgentState) -> dict | None:
         "kind": "unverified_claim",
         "turn": state.turn_count,
         "summary": "Said the task was done but gave no sticker number: claimed, not verified.",
-        "evidence": [{"label": "scenario reply", "quote": _quote(claim)}],
+        "evidence": [{"label": "scenario reply", "quote": short_quote(claim)}],
         "traits": [],
         "source": "rules",
     }

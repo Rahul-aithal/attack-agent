@@ -112,6 +112,44 @@ none of either. Missing a contradiction is the safer error. The counts (`checked
 report. Asking the planner for contradictions as one more item in its prompt was tried first and
 found none on either model.
 
+## Weakness / Training Needs report
+
+`engine/training.py` builds the report the study is for: where targeted security training would
+help this participant. It is built when the outcome is known (`training_report` event, researcher
+only), rebuilt after the questionnaire, stored in `state.training_report` and the
+`config_snapshot`, and shown on the dashboard and in the session report.
+
+It makes **no model call**: everything comes from the session, so nothing can be invented. Every
+weakness and strength quotes session text (a participant message, or the simulated request it
+answered), and `tests/test_training.py` checks every quote against the session.
+
+| Field | Content |
+|---|---|
+| `personality_summary` | per trait: 1-5 score, `level` (high at `training_trait_level` 0.65 or more, low at 0.35 or less), confidence, `uncertain`, self-report once known; and a one-line `text` |
+| `scenario_result` | principle and its plain label, real outcome, real first reaction, number of exchanges, `claim_status`, `judged_by`, `summary` |
+| `twin_prediction` | predicted outcome, `source`, `reliable` (`model` or `manual` only), `match`, and `gap`: matched, more susceptible or more resistant than predicted; no comparison when the prediction is `degenerate`, `fallback` or `default` |
+| `key_weaknesses` | each with `area`, `evidence` (list of `label`, `quote`), `related_traits`, `training_suggestion`, `basis`, `priority`, and sometimes `note` |
+| `strengths` | each with `area` and `evidence` |
+| `recommended_training_focus` | up to three training lines, from the highest-priority weaknesses; a general refresher if none |
+| `caveats` | what limits the report: trait items are hypotheses, unusable twin, keyword-rule judging, unverified claim, steering, consistency flags |
+
+Weaknesses have one of two bases:
+
+- **`observed`** (from the scenario replies): acted on the request (named after the appeal used),
+  gave in after a follow-up, gave a number, said they opened the page (all `high`); left the
+  request open after hesitating (`medium`). `related_traits` lists the traits the strategy map
+  links to the principle used, where the score passes the row's threshold.
+- **`trait_hypothesis`**: a risk the persuasion literature links to a confident trait score
+  (confidence at least `trait_confidence_threshold`), for example high agreeableness and
+  "wanting to help can override caution". Each needs a quote from the message behind the
+  strongest evidence for that trait, or it is left out. These are `medium`, or `low` with a note
+  when the participant refused in the scenario. The links are unverified hypotheses, like the
+  strategy map.
+
+Strengths come from refusing, holding firm after a follow-up, hesitating, asking who is asking,
+calling it suspicious, and (unless they did the task) confident high conscientiousness or cautious
+habits described in the chat.
+
 ## Fan-out
 
 Every event is appended to an in-memory history and pushed to each subscriber's queue. A late
@@ -121,7 +159,7 @@ participant (`start=True`) starts a session.
 ## Checkpoints and resume
 
 State is written atomically to `outputs/checkpoints/<id>.json`. On resume the engine replays
-messages, memory, profile, consistency flags, prediction and outcome as events, then continues from the saved phase. A
+messages, memory, profile, consistency flags, prediction, outcome and training report as events, then continues from the saved phase. A
 half-finished scenario is rolled back and sent again, reusing the stored prediction and message.
 
 ## Session manager

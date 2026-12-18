@@ -28,6 +28,7 @@ flowchart TD
   ENG --> TWIN[twin]
   ENG --> JUDGE[evaluator]
   ENG --> Q[questionnaire]
+  ENG --> CONS[consistency] & TRAIN[training report]
   ENG --> CKPT[(checkpoints JSON)]
   API --> DB[(SQLite)]
   CLI --> DB
@@ -57,7 +58,8 @@ src/attack_agent/
   api/                 FastAPI app and SessionManager
   cli/                 terminal client
   react/loop.py        observe → reason → act
-  engine/              session engine, chat, extraction, profiling, twin, scenario, judge
+  engine/              session engine, chat, extraction, profiling, twin, scenario, judge,
+                       consistency flags, training report
     llm/               providers and router
   schemas/             Pydantic models and enums
   storage/             SQLModel tables, repository, checkpoints

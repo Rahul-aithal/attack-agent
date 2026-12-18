@@ -10,7 +10,7 @@ DEBRIEF -> COMPLETE (or ABORTED).
 Event types emitted (each a dict with a ``type`` key):
   phase_change, agent_message, agent_token, trait_update, profile, await_message,
   profiling_end, twin_prediction, scenario_message, outcome, await_questionnaire, questionnaire_result,
-  consistency_flag, debrief, complete, error, aborted
+  consistency_flag, training_report, debrief, complete, error, aborted
 """
 
 from __future__ import annotations
@@ -34,6 +34,7 @@ from attack_agent.engine.planner import ConversationPlanner, merge_topics
 from attack_agent.engine.questionnaire import questionnaire_items, score_responses
 from attack_agent.engine.simulator import ScenarioSimulator
 from attack_agent.engine.strategy_selector import select_principle
+from attack_agent.engine.training import build_training_report
 from attack_agent.engine.twin import DigitalTwin
 from attack_agent.io.twin_reader import read_twin_prediction
 from attack_agent.io.twin_writer import write_twin_data
@@ -295,6 +296,8 @@ class SessionEngine:
                 rationale=s.outcome_evaluation.rationale if s.outcome_evaluation else None,
                 judged_by=s.outcome_evaluation.judged_by if s.outcome_evaluation else None,
             )
+            if s.training_report:
+                await self._emit("training_report", **s.training_report)
         await self._emit("resumed", phase=s.phase.value)
 
     # ------------------------------------------------------------------ chat time limit
@@ -644,6 +647,16 @@ class SessionEngine:
                 self.state.outcome_evaluation.judged_by if self.state.outcome_evaluation else None
             ),
         )
+        await self._training_report()
+
+    async def _training_report(self) -> None:
+        """Build (or rebuild) the Weakness / Training Needs report; researchers only."""
+        try:
+            self.state.training_report = build_training_report(self.state, self.settings)
+        except Exception as exc:  # a report bug must never break the participant's session
+            logger.warning("training report failed for {}: {}", self.session_id, exc)
+            return
+        await self._emit("training_report", **self.state.training_report)
 
     async def _finish(self) -> None:
         await self._set_phase(Phase.DEBRIEF)
@@ -791,9 +804,11 @@ class SessionEngine:
             state.turn_count += 1
             state.conversation_history.append({"role": "user", "content": response})
             sim_history.append({"role": "user", "content": response})
-            state.scenario_exchanges.append({"actor": scenario, "participant": response})
+            exchange_entry = {"actor": scenario, "participant": response}
+            state.scenario_exchanges.append(exchange_entry)
 
             final_eval = await self.evaluator.evaluate(state, scenario, response)
+            exchange_entry["outcome"] = final_eval.outcome.value
             state.turn_logs.append(
                 TurnLog(
                     turn=state.turn_count,
@@ -844,6 +859,8 @@ class SessionEngine:
                 self.state, self.settings.consistency_caution_score
             ),
         ])
+        if self.state.training_report is not None:
+            await self._training_report()  # now with the self-report and its flags
 
     def _compare_profiles(self, self_report_0_1: dict[str, float]) -> dict:
         diffs = {}
