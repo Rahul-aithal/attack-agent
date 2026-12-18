@@ -337,6 +337,33 @@ def unverified_claim_flag(state: AgentState) -> dict | None:
     }
 
 
+def refused_but_opened_flag(state: AgentState) -> dict | None:
+    """They refused in chat but actually opened the real landing link (behaviour vs words).
+
+    Only when the opt-in real link was used (``landing_token`` set) and a visit was recorded.
+    """
+    if not state.landing_token or not state.landing_visited:
+        return None
+    if state.real_outcome not in (Outcome.FAILURE, Outcome.PARTIAL):
+        return None
+    replies = [x["participant"] for x in state.scenario_exchanges]
+    evidence = [{"label": "their reply", "quote": short_quote(replies[-1])}] if replies else []
+    visit = state.landing_visits[-1] if state.landing_visits else {}
+    evidence.append({"label": "real page visit",
+                     "quote": f"opened the link at {visit.get('at', 'unknown time')}"})
+    return {
+        "kind": "refused_but_opened",
+        "turn": state.turn_count,
+        "summary": (
+            "Did not comply in the chat, but the real study link was actually opened: behaviour "
+            "and words disagree."
+        ),
+        "evidence": evidence,
+        "traits": [],
+        "source": "landing",
+    }
+
+
 def add_flags(state: AgentState, flags: list[dict | None]) -> list[dict]:
     """Store new flags on the state (up to MAX_FLAGS) and return the ones added."""
     added = []

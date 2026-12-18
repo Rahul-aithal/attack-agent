@@ -34,6 +34,7 @@ The server is designed for a trusted study network.
 | Admin token accepted as a query parameter | it can appear in logs and browser history |
 | Deletion leaves some files and unsaved sessions | see [Deleting data](../user-manual/reports-and-data.md#deleting-data) |
 | Safety filter is pattern-based and covers scenario messages only | see [Safety filter](scenario-and-twin.md#safety-filter) |
+| With the opt-in [real link](scenario-and-twin.md#real-link-opt-in), visits record IP and user-agent (personal data), and `/v/<token>` is unauthenticated and not rate-limited | keep it off unless consent and ethics approval cover it; tokens are long and random |
 
 ## Usability and robustness
 

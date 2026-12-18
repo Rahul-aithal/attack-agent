@@ -178,6 +178,10 @@ def scenario_result(state: AgentState) -> dict:
     first = _real_first(state)
     if len(exchanges) > 1 and first and real and first != real.value:
         summary += f" after a follow-up (first reply: {first})"
+    if state.landing_token and state.landing_visited:
+        summary += "; the real study link was actually opened (verified)"
+    elif state.landing_token:
+        summary += "; the real study link was not opened"
     return {
         "principle": principle.value if principle else None,
         "principle_label": PRINCIPLE_LABELS.get(principle) if principle else None,
@@ -185,6 +189,9 @@ def scenario_result(state: AgentState) -> dict:
         "first_reaction": first,
         "exchanges": len(exchanges),
         "claim_status": state.claim_status,
+        # None = the real link was not in use this session; True/False = opened or not
+        "page_visited": state.landing_visited if state.landing_token else None,
+        "visits": len(state.landing_visits),
         "judged_by": state.outcome_evaluation.judged_by if state.outcome_evaluation else None,
         "summary": summary + ".",
     }
@@ -268,7 +275,10 @@ def _observed(state: AgentState, settings: Settings) -> tuple[list[dict], list[d
             weak("Shared a device detail on request", [_ev("their reply", number)],
                  NUMBER_TRAINING)
         opened = next((r for r in replies if _OPENED.search(r)), None)
-        if opened:
+        if state.landing_visited:
+            weak("Opened a link from an unexpected message (verified: the real page was opened)",
+                 [_ev("their reply", opened or final)], LINK_TRAINING)
+        elif opened:
             weak("Opened a link from an unexpected message", [_ev("their reply", opened)],
                  LINK_TRAINING)
     elif real == Outcome.PARTIAL:
@@ -348,6 +358,13 @@ def _caveats(state: AgentState, twin: dict) -> list[str]:
     if state.consistency_flags:
         notes.append(f"{len(state.consistency_flags)} consistency flag(s): read them before "
                      "relying on what the participant said about themselves.")
+    if state.landing_token:
+        if state.landing_visited and state.real_outcome in (Outcome.FAILURE, Outcome.PARTIAL):
+            notes.append("They did not comply in the chat, but the real study link was opened: "
+                         "behaviour and words disagree (see the flag).")
+        elif not state.landing_visited:
+            notes.append("A real study link was used and was not opened; the 'opened the page' "
+                         "part of the task was not completed, whatever the chat reply said.")
     return notes
 
 

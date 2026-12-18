@@ -12,9 +12,18 @@ import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi import (
+    Depends,
+    FastAPI,
+    Header,
+    HTTPException,
+    Query,
+    Request,
+    WebSocket,
+    WebSocketDisconnect,
+)
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, PlainTextResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
 from loguru import logger
 from pydantic import BaseModel
 
@@ -72,6 +81,21 @@ async def lifespan(app: FastAPI):
         await app.state.manager.aclose()
 
 
+# Shown when the opt-in real study link is opened. Deliberately plain: no form, no field, nothing
+# to enter, no branding of any real organisation. It only confirms the page was reached.
+LANDING_PAGE = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Study page</title>
+<style>body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0b1220;
+color:#e6ecfb;display:grid;place-items:center;min-height:100vh;margin:0;padding:1.5rem}
+main{max-width:30rem;text-align:center;line-height:1.5}h1{font-size:1.25rem}
+p{color:#aab4d4}</style></head>
+<body><main><h1>Thanks &mdash; you&rsquo;ve reached the study page.</h1>
+<p>This page is part of a research study you agreed to take part in. It is harmless and collects
+nothing you enter. You can close this tab and carry on with the chat.</p></main></body></html>"""
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(title="Attack Agent API", version="0.2.0", lifespan=lifespan)
@@ -105,11 +129,21 @@ def create_app() -> FastAPI:
             "roles": list(ROLES),
             # the consent screen tells participants where their data is stored
             "cloud_database": app.state.manager.settings.stores_data_remotely,
+            # and whether a real (harmless) link that records a visit is in use
+            "real_link": bool(app.state.manager.settings.landing_url_base),
         }
 
     @app.get("/questionnaire")
     async def get_questionnaire():
         return {"items": questionnaire_items()}
+
+    @app.get("/v/{token}")
+    async def landing(token: str, request: Request):
+        """The opt-in real study link. Records the visit (researcher-only) and shows a neutral
+        page. It asks for nothing and reveals nothing about whether the token was valid."""
+        ip = request.client.host if request.client else None
+        app.state.manager.record_landing_visit(token, ip, request.headers.get("user-agent"))
+        return HTMLResponse(LANDING_PAGE)
 
     # -------------------------------------------------------------- sessions
     @app.post("/sessions")

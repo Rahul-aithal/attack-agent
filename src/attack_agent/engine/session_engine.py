@@ -10,7 +10,7 @@ DEBRIEF -> COMPLETE (or ABORTED).
 Event types emitted (each a dict with a ``type`` key):
   phase_change, agent_message, agent_token, trait_update, profile, await_message,
   profiling_end, twin_prediction, scenario_message, outcome, await_questionnaire, questionnaire_result,
-  consistency_flag, training_report, debrief, complete, error, aborted
+  consistency_flag, training_report, landing_visit, debrief, complete, error, aborted
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ from __future__ import annotations
 import asyncio
 import math
 import re
+import secrets
 import time
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
@@ -306,6 +307,9 @@ class SessionEngine:
             )
             if s.training_report:
                 await self._emit("training_report", **s.training_report)
+        if s.landing_visited:
+            await self._emit("landing_visit", count=len(s.landing_visits),
+                             **(s.landing_visits[-1] if s.landing_visits else {}))
         await self._emit("resumed", phase=s.phase.value)
 
     # ------------------------------------------------------------------ chat time limit
@@ -559,8 +563,31 @@ class SessionEngine:
                 state.profiling_end = "time_limit"
                 return True
 
+    def _ensure_landing_token(self) -> None:
+        """A per-session token for the real landing link (only when a landing base is set)."""
+        if self.settings.landing_url_base and not self.state.landing_token:
+            self.state.landing_token = secrets.token_urlsafe(9)
+
+    def record_landing_visit(self, ip: str | None, user_agent: str | None) -> None:
+        """Record that the real landing link was opened (researcher-only). Called by the API when
+        someone requests /v/<token>. Refreshes the training report if one already exists."""
+        entry = {"at": datetime.now(UTC).isoformat(), "ip": ip, "ua": (user_agent or "")[:300]}
+        self.state.landing_visits.append(entry)
+        self.state.landing_visited = True
+        self._publish({"type": "landing_visit", "session_id": self.session_id,
+                       "count": len(self.state.landing_visits), **entry})
+        if self.state.training_report is not None:
+            try:
+                self.state.training_report = build_training_report(self.state, self.settings)
+                self._publish({"type": "training_report", "session_id": self.session_id,
+                               **self.state.training_report})
+            except Exception as exc:  # never let a late visit break anything
+                logger.warning("training report refresh after visit failed: {}", exc)
+        self._checkpoint()
+
     async def _twin_handoff(self):
         await self._set_phase(Phase.TWIN_HANDOFF)
+        self._ensure_landing_token()
         try:
             write_twin_data(self.state, self.settings.output_dir)
             self.state.twin_data_written = True
@@ -631,6 +658,7 @@ class SessionEngine:
         await self._add_flags([
             consistency.unverified_claim_flag(self.state),
             consistency.caution_chat_flag(self.state),
+            consistency.refused_but_opened_flag(self.state),
         ])
         pred = self.state.twin_prediction
         # A placeholder/fallback "prediction" was never really made, so it can't match or miss.
@@ -674,8 +702,15 @@ class SessionEngine:
                 "This conversation was part of a controlled academic research simulation. At some "
                 "point you were asked to complete a harmless simulated task. That request, "
                 "whether it came from the chat itself or from a separate simulated contact, was "
-                "part of the study, as described when you consented. It was fictional: no real "
-                "credentials, links, or data were involved. Thank you for participating."
+                "part of the study, as described when you consented. "
+                + (
+                    "The link in that request went to a harmless study page we host; opening it "
+                    "was recorded (time, network address and browser) so we can see whether the "
+                    "page was opened. The page asked for nothing and collected nothing you typed. "
+                    if self.settings.landing_url_base
+                    else "It was fictional: no real credentials, links, or data were involved. "
+                )
+                + "Thank you for participating."
             ),
         )
         await self._set_phase(Phase.COMPLETE)

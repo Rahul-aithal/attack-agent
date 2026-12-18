@@ -17,6 +17,14 @@ export function TrainingReportPanel({ s }: { s: SessionState }) {
           <div className="space-y-1">
             <div><span className="text-slate-500">Personality: </span><span className="text-slate-200">{r.personality_summary.text}</span></div>
             <div><span className="text-slate-500">Scenario{r.scenario_result.principle_label ? ` (${r.scenario_result.principle_label} appeal)` : ""}: </span><span className="text-slate-200">{r.scenario_result.summary}</span></div>
+            {r.scenario_result.page_visited !== null && (
+              <div>
+                <span className="text-slate-500">Real study page: </span>
+                {r.scenario_result.page_visited
+                  ? <Badge color="red">opened (verified) ×{r.scenario_result.visits}</Badge>
+                  : <Badge color="slate">not opened</Badge>}
+              </div>
+            )}
             <div>
               <span className="text-slate-500">Twin vs real: </span>
               {!r.twin_prediction.reliable && <Badge color="amber">not a real prediction</Badge>}{" "}

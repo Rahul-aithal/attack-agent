@@ -75,8 +75,8 @@ erDiagram
 > plots.
 
 `config_snapshot` records the settings and routing, and from the server also device, memory, twin
-samples, `judged_by`, `profiling_end`, `chat_seconds`, `researcher_steered`, `interventions`, `consistency_flags`, `consistency_checks`, `claim_status`, `scenario_lead_in` and
-`training_report`. Evaluation runs store a smaller
+samples, `judged_by`, `profiling_end`, `chat_seconds`, `researcher_steered`, `interventions`, `consistency_flags`, `consistency_checks`, `claim_status`, `scenario_lead_in`,
+`landing_visited`, `landing_visits` and `training_report`. Evaluation runs store a smaller
 snapshot plus the persona's `known_traits`.
 
 ## Repository functions

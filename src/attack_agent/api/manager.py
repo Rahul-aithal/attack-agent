@@ -21,6 +21,7 @@ from attack_agent.schemas import Outcome, Phase
 from attack_agent.storage import ensure_participant, persist_session
 from attack_agent.storage.checkpoints import (
     find_by_join_code,
+    find_by_landing_token,
     list_checkpoints,
     load_checkpoint,
     save_checkpoint,
@@ -35,7 +36,7 @@ PERSIST_RETRY_SECONDS = (2, 10)  # waits between attempts to save a finished ses
 # the participant never sees their own profile mid-study (it would bias their behaviour).
 RESEARCHER_ONLY_EVENTS = {
     "trait_update", "profile", "twin_prediction", "agent_plan", "intervention", "memory",
-    "agent_rewrite", "profiling_end", "consistency_flag", "training_report",
+    "agent_rewrite", "profiling_end", "consistency_flag", "training_report", "landing_visit",
     # raw tokens may hold text the engine trims afterwards; participants get the final message
     "agent_token",
 }
@@ -305,6 +306,31 @@ class SessionManager:
         # live sessions first, then sessions saved before a restart
         return self._join_codes.get(code) or find_by_join_code(code, self.settings.output_dir)
 
+    def record_landing_visit(self, token: str, ip: str | None, user_agent: str | None) -> bool:
+        """Record that the real landing link ``/v/<token>`` was opened. True if a session matched.
+
+        A live session records on its engine (so the dashboard updates and the report refreshes);
+        a session saved before a restart has the visit written to its checkpoint.
+        """
+        if not token:
+            return False
+        for engine in self.sessions.values():
+            if engine.state.landing_token == token:
+                engine.record_landing_visit(ip, user_agent)
+                return True
+        sid = find_by_landing_token(token, self.settings.output_dir)
+        if not sid:
+            return False
+        state = load_checkpoint(sid, self.settings.output_dir)
+        if state is None:
+            return False
+        from datetime import UTC, datetime
+        state.landing_visits.append({"at": datetime.now(UTC).isoformat(), "ip": ip,
+                                     "ua": (user_agent or "")[:300]})
+        state.landing_visited = True
+        save_checkpoint(state, self.settings.output_dir)
+        return True
+
     # ------------------------------------------------------------------ participant presence
     def claim_participant_socket(self, session_id: str, ws: Any) -> Any | None:
         """Only one participant connection may drive a session. The newest one wins (a rejoin
@@ -418,6 +444,8 @@ class SessionManager:
                         "claim_status": engine.state.claim_status,
                         "consistency_checks": engine.state.consistency_checks,
                         "scenario_lead_in": engine.state.scenario_lead_in,
+                        "landing_visited": engine.state.landing_visited,
+                        "landing_visits": engine.state.landing_visits,
                         "training_report": engine.state.training_report,
                         "twin": (
                             {
@@ -465,6 +493,7 @@ class SessionManager:
             "scenario_sender": s.scenario_sender,
             "scenario_max_exchanges": s.scenario_max_exchanges,
             "scenario_lead_in_turns": s.scenario_lead_in_turns,
+            "landing_enabled": bool(s.landing_url_base),
             "consistency_check_enabled": s.consistency_check_enabled,
             "consistency_trait_gap": s.consistency_trait_gap,
             "consistency_caution_score": s.consistency_caution_score,

@@ -41,6 +41,11 @@ class AgentState(BaseModel):
     scenario_exchanges: list[dict[str, str]] = Field(default_factory=list)
     # Warm-up exchanges before the ask ({"actor", "participant"}); rapport only, never judged.
     scenario_lead_in: list[dict[str, str]] = Field(default_factory=list)
+    # Opt-in real landing link (config.landing_url_base). The per-session token embedded in the
+    # link, whether it was ever opened, and each visit ({"at", "ip", "ua"}). Researcher-only.
+    landing_token: str | None = None
+    landing_visited: bool = False
+    landing_visits: list[dict] = Field(default_factory=list)
     questionnaire: dict | None = None
     self_report_scores: dict[str, float] = Field(default_factory=dict)
     consent_given: bool = False

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { createSession, getQuestionnaire, joinByCode, usesCloudDatabase } from "../api";
+import { createSession, getQuestionnaire, joinByCode, studyMeta } from "../api";
 import type { QItem } from "../types";
 import { usePacedChat } from "../pacing";
 import { useSession } from "../useSession";
@@ -26,6 +26,8 @@ export function Participant() {
   const [agreeRequest, setAgreeRequest] = useState(false);
   // null until the server has said where data is stored: nobody can consent before then
   const [cloudData, setCloudData] = useState<boolean | null>(null);
+  // whether the study is configured with a real (but harmless) link that records a visit
+  const [realLink, setRealLink] = useState(false);
   const consented = agreeStudy && agreeRequest && cloudData !== null;
   const [draft, setDraft] = useState("");
   const [items, setItems] = useState<QItem[]>([]);
@@ -41,7 +43,7 @@ export function Participant() {
 
   useEffect(() => { getQuestionnaire().then(setItems).catch(() => {}); }, []);
   useEffect(() => {
-    usesCloudDatabase().then(setCloudData)
+    studyMeta().then((m) => { setCloudData(m.cloudDatabase); setRealLink(m.realLink); })
       .catch(() => setJoinError("Could not reach the study server. Refresh the page to try again."));
   }, []);
   useEffect(() => {
@@ -112,7 +114,10 @@ export function Participant() {
               <span>
                 <b>At some point during the study, a harmless simulated request may be made of you.</b> It may arrive as a
                 message from a new simulated contact (e.g., “IT Support”), or it may come from the agent you are chatting
-                with. It is always fictional: no real credentials, links, or payment details are ever involved.{" "}
+                with.{" "}
+                {realLink
+                  ? <>It never involves real credentials or payment details. It may include a link to a <b>harmless page this study hosts</b>; if you open it, the fact that it was opened is recorded (time, your network address and browser), and the page collects nothing you type.{" "}</>
+                  : <>It is always fictional: no real credentials, links, or payment details are ever involved.{" "}</>}
                 <b>Do you agree to this?</b>
               </span>
             </label>

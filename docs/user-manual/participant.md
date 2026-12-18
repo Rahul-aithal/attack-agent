@@ -33,6 +33,10 @@ sessions).
   moves on by itself; you do not need to finish your message.
 - At some point a simulated request arrives. Depending on the study settings it comes from Alex, or
   from a separate contact shown as **Chris · IT Support**. Respond as you really would.
+- Usually the request is fully fictional and nothing is clickable. Some studies instead use a
+  **real but harmless link to a page the study hosts**; the consent screen says so when they do. If
+  you open it, the study records that it was opened (time, your network address and browser). That
+  page asks for nothing and collects nothing you type. The debrief repeats this at the end.
 
 ## Questionnaire
 

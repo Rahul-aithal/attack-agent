@@ -68,3 +68,12 @@ def find_by_join_code(code: str, output_dir: Path | str) -> str | None:
         if data.get("join_code") == code:
             return data.get("session_id")
     return None
+
+
+def find_by_landing_token(token: str, output_dir: Path | str) -> str | None:
+    if not token:
+        return None
+    for data in list_checkpoints(output_dir):
+        if data.get("landing_token") == token:
+            return data.get("session_id")
+    return None

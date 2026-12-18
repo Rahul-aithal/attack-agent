@@ -121,6 +121,9 @@ def session_report_md(session_id: str, settings: Settings | None = None) -> str 
         ("Real outcome", s.get("real_outcome") or "–"),
         ("Match", {True: "**MATCH**", False: "**MISS**"}.get(s.get("match_flag"), "–")),
         ("Scenario reply", CLAIM_LABELS.get(cfg.get("claim_status") or "", "–")),
+        *(( ("Real link opened",
+             f"**yes** ({len(cfg.get('landing_visits') or [])} visit(s))" if cfg.get("landing_visited")
+             else "no"), ) if cfg.get("landing_enabled") else ()),
         ("Consistency flags", len(cfg.get("consistency_flags") or [])),
         ("Researcher steered", f"yes ({len(cfg.get('interventions') or [])} interventions)"
          if cfg.get("researcher_steered") else "no"),
@@ -333,6 +336,11 @@ def training_report_md(report: dict) -> list[str]:
     out.append(f"**Twin prediction:** {twin.get('predicted') or '–'}{usable}. "
                f"{_md_escape(twin.get('gap', ''))}")
     out.append("")
+    if scenario.get("page_visited") is not None:
+        opened = ("**opened** (verified by a real visit to the study link)"
+                  if scenario.get("page_visited") else "not opened")
+        out.append(f"**Real study page:** {opened} ({scenario.get('visits', 0)} visit(s)).")
+        out.append("")
     out.append("### Key weaknesses")
     out.append("")
     weaknesses = report.get("key_weaknesses") or []

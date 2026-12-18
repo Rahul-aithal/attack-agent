@@ -73,3 +73,8 @@ Find a session ID from a join code under **Previous sessions**, or with
   conversation text to that provider**; make sure your consent text and ethics approval allow it.
 - The automatic safety filter checks the **scenario messages** only, not the ordinary chat replies.
   See [its limits](../developer-manual/scenario-and-twin.md#safety-filter).
+- The opt-in [real link](../developer-manual/scenario-and-twin.md#real-link-opt-in)
+  (`ATTACK_AGENT_LANDING_URL_BASE`) records each visit's **IP address and user-agent** alongside
+  the session. That is personal data: keep the setting off unless your consent wording and ethics
+  approval cover a real (harmless) link and this logging. The hosted page collects nothing the
+  participant enters.

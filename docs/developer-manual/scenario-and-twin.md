@@ -49,7 +49,9 @@ applies. Point `ATTACK_AGENT_STRATEGY_MAP_FILE` at another file to change the ma
 
 ## Scenario messages (`engine/simulator.py`)
 
-- Fixed harmless task: open `simulated_domain` and reply with the laptop sticker number.
+- Fixed harmless task: open the scenario link and reply with the laptop sticker number. The link
+  is the fictional `simulated_domain` by default, or an opt-in real study link (see
+  [Real link](#real-link-opt-in)).
 - `scenario_sender=agent`: Alex continues the chat. `contact`: "Chris, IT Support" writes for the
   first time.
 - Length cap 120 words (60 on phones); follow-ups 80 (40).
@@ -74,6 +76,29 @@ chit-chat through a small twin model risks the off-topic drift the persona rules
 the ask message is identical for the twin and the participant. The warm-up can still make a real
 participant more receptive than the twin expected; that widens the twin-vs-real gap, which the
 [training report](session-engine.md#weakness--training-needs-report) already surfaces.
+
+### Real link (opt-in)
+
+By default the scenario points at `simulated_domain`, a reserved example host that does not resolve
+(RFC 2606), so nothing is clickable and the "opened the page" outcome is self-reported. Set
+`landing_url_base` to a researcher-hosted HTTPS base (e.g. `https://study.example.edu`) and the
+link becomes `<base>/v/<token>`, with `<token>` a per-session value minted at the twin handoff
+(`state.landing_token`). `scenario_target(settings, token)` returns `(link, host)`; the safety
+filter then allows **only** that host as a real URL and still blocks every other URL. The simulated
+and real paths share the same code, so with no base set behaviour is exactly as before.
+
+`GET /v/<token>` records the visit (`state.landing_visits`: time, IP, user-agent), sets
+`landing_visited`, and serves a neutral page with no form or field (`LANDING_PAGE`). A visit is a
+researcher-only `landing_visit` event and refreshes the training report; a visit to a session saved
+before a restart is written to its checkpoint (`find_by_landing_token`). The verified visit feeds
+the report (`scenario_result.page_visited`) and raises a `refused_but_opened` consistency flag when
+the chat reply did not comply but the link was actually opened. The twin still predicts on the ask
+message; it never visits the link.
+
+Using a real link relaxes the project's "no real URLs" rule, so it needs ethics approval and
+consent/debrief wording that cover it (both update automatically from the server flag, see
+[Participant guide](../user-manual/participant.md)). The landing page impersonates no organisation
+and collects nothing the participant types.
 
 ### Safety filter
 

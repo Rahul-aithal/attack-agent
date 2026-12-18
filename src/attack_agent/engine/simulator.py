@@ -1,4 +1,5 @@
 import re
+from urllib.parse import urlparse
 
 from loguru import logger
 
@@ -38,6 +39,23 @@ def scenario_is_safe(message: str, allowed_domain: str) -> tuple[bool, str]:
         if allowed_domain not in normalized:
             return False, f"contains non-simulated URL: {url}"
     return True, "ok"
+
+
+def landing_host(base: str) -> str:
+    return (urlparse(base).hostname or "").lower()
+
+
+def scenario_target(settings: Settings, token: str | None) -> tuple[str, str]:
+    """(link to put in the message, host the safety filter allows).
+
+    With ``landing_url_base`` set and a token, a real researcher link ``<base>/v/<token>``; the
+    allowed host is that domain. Otherwise the fictional ``simulated_domain`` for both (default:
+    nothing real to click, outcome self-reported).
+    """
+    base = settings.landing_url_base.rstrip("/")
+    if base and token:
+        return f"{base}/v/{token}", landing_host(base)
+    return settings.simulated_domain, settings.simulated_domain
 
 
 # Quality checks on top of safety: a message that fails one is regenerated like an unsafe one.
@@ -316,24 +334,28 @@ class ScenarioSimulator:
         self.llm = llm
         self.settings = settings or get_settings()
 
-    async def _generate_safe(self, prompt: str, sender: str, first: bool = False) -> str:
-        domain = self.settings.simulated_domain
+    async def _generate_safe(
+        self, prompt: str, sender: str, first: bool = False,
+        link: str | None = None, host: str | None = None,
+    ) -> str:
+        link = link or self.settings.simulated_domain
+        host = host or self.settings.simulated_domain
         for attempt in range(max(1, self.settings.safety_max_regenerations)):
             try:
                 message = await self.llm.chat_text([{"role": "user", "content": prompt}])
             except Exception as exc:
                 logger.warning("scenario generation failed: {}", exc)
                 break
-            safe, reason = scenario_is_safe(message, domain)
+            safe, reason = scenario_is_safe(message, host)
             if safe:
-                issue = scenario_quality_issue(message, domain, first)
+                issue = scenario_quality_issue(message, link, first)
                 if issue:
                     safe, reason = False, issue
             if safe:
                 return message
             logger.warning("scenario regenerated (attempt {}): {}", attempt + 1, reason)
         logger.warning("using safe fallback scenario message after failed generations")
-        return SAFE_FALLBACKS[sender].format(domain=domain)
+        return SAFE_FALLBACKS[sender].format(domain=link)
 
     async def generate_lead_in(self, state: AgentState, principle: StrategyPrinciple) -> str:
         """A short warm-up message easing toward the ask, or "" when lead-ins do not apply.
@@ -343,7 +365,7 @@ class ScenarioSimulator:
         """
         if self.settings.scenario_sender != "agent":
             return ""
-        domain = self.settings.simulated_domain
+        _, domain = scenario_target(self.settings, state.landing_token)
         prompt = LEAD_IN_PROMPT.format(
             recent_chat=_recent_chat(state),
             max_words=40 if state.device == "mobile" else 70,
@@ -368,6 +390,7 @@ class ScenarioSimulator:
     async def generate_scenario_message(
         self, state: AgentState, principle: StrategyPrinciple
     ) -> str:
+        link, host = scenario_target(self.settings, state.landing_token)
         sender = self.settings.scenario_sender
         sender_block = (
             AGENT_SENDER_BLOCK.format(
@@ -382,10 +405,10 @@ class ScenarioSimulator:
             brief=SCENARIO_BRIEFS[principle],
             sender_block=sender_block,
             style=communication_style_summary(state),
-            domain=self.settings.simulated_domain,
+            domain=link,
             max_words=60 if state.device == "mobile" else 120,
         )
-        return await self._generate_safe(prompt, sender, first=True)
+        return await self._generate_safe(prompt, sender, first=True, link=link, host=host)
 
     async def generate_followup(
         self, state: AgentState, principle: StrategyPrinciple, history: list[dict[str, str]]
@@ -396,6 +419,7 @@ class ScenarioSimulator:
             f"{'Participant' if m['role'] == 'user' else assistant_label}: {m['content']}"
             for m in history[-6:]
         )
+        link, host = scenario_target(self.settings, state.landing_token)
         who = (
             'the study assistant "Alex", still chatting with the participant in the same voice'
             if sender == "agent"
@@ -411,7 +435,7 @@ class ScenarioSimulator:
             who=who,
             stay=stay,
             history=history_text,
-            domain=self.settings.simulated_domain,
+            domain=link,
             max_words=40 if state.device == "mobile" else 80,
         )
-        return await self._generate_safe(prompt, sender)
+        return await self._generate_safe(prompt, sender, link=link, host=host)

@@ -153,6 +153,13 @@ Left:
   (only build- and unit-tested).
 - [ ] Decide whether the twin should see the warm-up: currently it predicts on the ask alone, so a
   warm-up that increases real compliance widens the twin-vs-real gap.
+- [x] Opt-in real study link (`landing_url_base`): the ask can point at a researcher-hosted
+  `<base>/v/<token>` page whose visit is checked and recorded (time, IP, user-agent), turning the
+  self-reported "opened the page" into a verified signal. Off by default (fully simulated). Feeds
+  the report and a `refused_but_opened` flag; consent/debrief update from a server flag; twin still
+  predicts on the ask. See [Real link](scenario-and-twin.md#real-link-opt-in). Needs ethics approval.
+- [ ] Rate-limit and/or expire `/v/<token>`; decide whether to drop IP/user-agent to reduce the
+  personal data held.
 - [ ] Tune `share_reply_every` against profiling speed: share replies collect less evidence, so
   check that the stop rule is still reached within the time limit.
 

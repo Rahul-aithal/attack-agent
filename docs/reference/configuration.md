@@ -108,7 +108,8 @@ ATTACK_AGENT_MAX_TURNS=12 bash run.sh serve    # one-off override
 | `ATTACK_AGENT_SCENARIO_LEAD_IN_TURNS` | `1` | warm-up messages before the ask (agent mode only) so it does not come out of nowhere; `0` = ask straight away |
 | `ATTACK_AGENT_SCENARIO_MAX_EXCHANGES` | `2` | request and follow-ups |
 | `ATTACK_AGENT_SAFETY_MAX_REGENERATIONS` | `3` | attempts before the safe fallback |
-| `ATTACK_AGENT_SIMULATED_DOMAIN` | `portal.simulated-link.example.com` | the only permitted domain |
+| `ATTACK_AGENT_SIMULATED_DOMAIN` | `portal.simulated-link.example.com` | fictional page used when no real link is configured |
+| `ATTACK_AGENT_LANDING_URL_BASE` | `""` (off) | opt-in: your own HTTPS base for a real study link `<base>/v/<token>` whose visit is recorded; empty = fully simulated, self-reported. Needs ethics approval and consent/debrief cover (see [Participant guide](../user-manual/participant.md)) |
 
 ## Session flow
 

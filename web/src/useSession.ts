@@ -42,7 +42,7 @@ export interface Quote { label: string; quote: string }
 // Weakness / Training Needs report (researcher-only `training_report` event).
 export interface TrainingReport {
   personality_summary: { text: string; traits: Record<string, { score_1_5: number; level: string; confidence: number; uncertain: boolean; self_report_1_5: number | null }> };
-  scenario_result: { principle: string | null; principle_label: string | null; outcome: string | null; first_reaction: string | null; exchanges: number; claim_status: string | null; judged_by: string | null; summary: string };
+  scenario_result: { principle: string | null; principle_label: string | null; outcome: string | null; first_reaction: string | null; exchanges: number; claim_status: string | null; judged_by: string | null; summary: string; page_visited: boolean | null; visits: number };
   twin_prediction: { predicted: string | null; first_reaction?: string | null; source: string | null; reliable: boolean; match: boolean | null; gap: string };
   key_weaknesses: { area: string; evidence: Quote[]; related_traits: string[]; training_suggestion: string; basis: "observed" | "trait_hypothesis"; priority: "high" | "medium" | "low"; note?: string }[];
   strengths: { area: string; evidence: Quote[] }[];
@@ -80,6 +80,7 @@ export interface SessionState {
   rewrites: number;
   flags: ConsistencyFlag[];
   training?: TrainingReport;
+  landingVisits: { at?: string; ip?: string | null; ua?: string | null }[];
   progress?: Progress;
   /** why the profiling chat ended: stop_rule | max_turns | time_limit | researcher */
   profilingEnd?: { reason: string | null; replies: number; seconds: number };
@@ -88,7 +89,7 @@ export interface SessionState {
 
 const initial: SessionState = {
   phase: "", chat: [], streaming: "", traits: {}, stability: 0, avgConfidence: 0,
-  convergence: [], evidence: [], trace: [], awaitQuestionnaire: false, interventions: [], memory: [], plans: [], rewrites: 0, flags: [],
+  convergence: [], evidence: [], trace: [], awaitQuestionnaire: false, interventions: [], memory: [], plans: [], rewrites: 0, flags: [], landingVisits: [],
 };
 
 export function detectDevice(): "mobile" | "desktop" {
@@ -138,6 +139,13 @@ export function useSession() {
           const flag = e as unknown as ConsistencyFlag;
           ns.flags = s.flags.some((f) => f.id === flag.id) ? s.flags : [...s.flags, flag];
         }
+          break;
+        case "landing_visit":
+          // researcher-only: the real study link was opened. `count` is the running total.
+          ns.landingVisits = (e.count ?? s.landingVisits.length + 1) <= s.landingVisits.length
+            ? s.landingVisits
+            : [...s.landingVisits, { at: e.at, ip: e.ip, ua: e.ua }];
+          ns.trace = [...s.trace, `real study link opened (visit ${e.count ?? s.landingVisits.length + 1})`];
           break;
         case "training_report":
         {

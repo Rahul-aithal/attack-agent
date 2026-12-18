@@ -100,6 +100,14 @@ class Settings(BaseSettings):
     scenario_lead_in_turns: int = 1
     safety_max_regenerations: int = 3
     simulated_domain: str = "portal.simulated-link.example.com"
+    # OPT-IN real landing link (researcher-hosted). Empty (default) = the request is fully
+    # simulated and nothing is clickable: the scenario uses `simulated_domain` and the outcome is
+    # self-reported. Set to YOUR OWN HTTPS base (e.g. "https://study.example.edu") to give a real
+    # link "<base>/v/<token>": that host becomes the ONLY real URL the safety filter allows, and
+    # opening it records a visit (timestamp, IP, user-agent) as researcher-only data, verifying
+    # the "opened the page" part of the task. A real link needs ethics approval and consent/
+    # debrief wording that cover it (see docs/user-manual/participant.md and reports-and-data.md).
+    landing_url_base: str = ""
 
     # ---- session flow ----
     questionnaire_enabled: bool = True
