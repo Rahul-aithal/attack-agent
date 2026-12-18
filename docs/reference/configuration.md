@@ -136,7 +136,11 @@ ATTACK_AGENT_MAX_TURNS=12 bash run.sh serve    # one-off override
 |---|---|---|
 | `ATTACK_AGENT_API_HOST` | `0.0.0.0` | bind address |
 | `ATTACK_AGENT_API_PORT` | `8000` | port |
-| `ATTACK_AGENT_ADMIN_TOKEN` | `empty` | empty generates a random token |
+| `ATTACK_AGENT_ADMIN_TOKEN` | `empty` | legacy shared token for scripts, sent as the `X-Admin-Token` header (admin role); empty generates a random one. Prefer accounts |
+| `ATTACK_AGENT_ADMIN_USERNAME` | `admin` | username of the first admin account, seeded when the account table is empty |
+| `ATTACK_AGENT_ADMIN_PASSWORD` | `empty` | password for that first admin; set it in `.env` for a stable login (empty = no account seeded) |
+| `ATTACK_AGENT_AUTH_TTL_HOURS` | `12.0` | how long a login cookie stays valid |
+| `ATTACK_AGENT_AUTH_COOKIE_SECURE` | `false` | set `true` behind HTTPS so the cookie is HTTPS-only |
 | `ATTACK_AGENT_PARTICIPANT_GRACE_SECONDS` | `120.0` | rejoin window before abort |
 | `ATTACK_AGENT_PUBLIC_SESSIONS` | `true` | allow `POST /sessions` |
 | `ATTACK_AGENT_CORS_ORIGINS` | `*` | comma-separated origins |

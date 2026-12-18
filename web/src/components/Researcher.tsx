@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { AdminSocket, createSession, createExperiment, listExperiments, participantLink, postByok, putRouting } from "../api";
+import type { FormEvent } from "react";
+import { AdminSocket, createSession, createExperiment, listExperiments, login, logout, participantLink, postByok, putRouting, whoami } from "../api";
+import type { Identity } from "../api";
 import type { ConnState, LiveSession } from "../api";
 import type { SessionState } from "../useSession";
 import { useSession } from "../useSession";
@@ -60,7 +62,7 @@ function ActivityBar({ s }: { s: SessionState }) {
 }
 
 /** Live session list + node health pushed by the server over /admin/stream. */
-function useAdminFeed(token: string) {
+function useAdminFeed(enabled: boolean, token: string) {
   const [sessions, setSessions] = useState<LiveSession[]>([]);
   const [nodes, setNodes] = useState<any[]>([]);
   const [machines, setMachines] = useState<any[]>([]);
@@ -71,7 +73,7 @@ function useAdminFeed(token: string) {
   const sock = useRef<AdminSocket | null>(null);
   useEffect(() => {
     setDenied(false);
-    if (!token) return;
+    if (!enabled) return;
     const s = new AdminSocket(token, {
       onState: setConn,
       onEvent: (e) => {
@@ -94,7 +96,7 @@ function useAdminFeed(token: string) {
     });
     sock.current = s;
     return () => s.close();
-  }, [token]);
+  }, [enabled, token]);
   return { sessions, nodes, machines, llm, conn, denied };
 }
 
@@ -187,11 +189,19 @@ function JoinCard({ code }: { code: string }) {
 export function Researcher() {
   const { state, connect, disconnect, reset, steer, finishProfiling } = useSession();
   const [token, setToken] = useState(localStorage.getItem("adminToken") || "");
+  const [identity, setIdentity] = useState<Identity | null>(null);
+  const [loginUser, setLoginUser] = useState("");
+  const [loginPass, setLoginPass] = useState("");
+  const [loginErr, setLoginErr] = useState("");
+  const [showToken, setShowToken] = useState(false);
+  useEffect(() => { whoami().then((id) => id.authenticated && setIdentity(id)).catch(() => {}); }, []);
   const [sessionId, setSessionId] = useState(new URLSearchParams(location.search).get("session") || "");
   const [attached, setAttached] = useState(false);
   const [joinCode, setJoinCode] = useState<string | null>(null);
   const [experiments, setExperiments] = useState<any[]>([]);
-  const feed = useAdminFeed(token);
+  const authed = !!identity?.authenticated || !!token;
+  const isAdmin = identity?.role === "admin" || (!!token && !identity);
+  const feed = useAdminFeed(authed, token);
   const nodes = feed.nodes;
   const watched = feed.sessions.find((r) => r.session_id === sessionId);
 
@@ -201,6 +211,21 @@ export function Researcher() {
 
   useEffect(() => { if (attached) refreshExp(); }, [attached]);
   useEffect(() => { if (token) localStorage.setItem("adminToken", token); }, [token]);
+
+  async function doLogin(e: FormEvent) {
+    e.preventDefault();
+    setLoginErr("");
+    try {
+      setIdentity(await login(loginUser.trim(), loginPass));
+      setLoginPass("");
+    } catch (err) { setLoginErr(err instanceof Error ? err.message : String(err)); }
+  }
+  async function doLogout() {
+    await logout().catch(() => {});
+    setIdentity(null);
+    setToken("");
+    localStorage.removeItem("adminToken");
+  }
 
   async function newForParticipant() {
     const created = await createSession();
@@ -232,28 +257,50 @@ export function Researcher() {
 
   // Opened with ?session=<id> and a saved token: attach straight away.
   useEffect(() => {
-    if (sessionId && token && !attached) attach(sessionId);
+    if (sessionId && authed && !attached) attach(sessionId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const authed = !!token && !feed.denied;
 
   if (!attached) {
     return (
       <div className="max-w-6xl mx-auto mt-4 sm:mt-6 space-y-4">
-        {/* top bar: token + the two main actions */}
-        <div className="rounded-xl border border-line bg-panel px-4 py-3 flex flex-col lg:flex-row lg:items-center gap-3">
-          <div className="flex-1 min-w-0">
-            <label className="text-xs text-slate-400">Admin token</label>
-            <Input value={token} onChange={(e) => setToken(e.target.value)} placeholder="printed in the server terminal at startup" className="mt-1" />
-            {feed.denied && <div className="text-xs text-rose-400 mt-1">Token not accepted. Copy it again from the server terminal (it changes on restart unless fixed in .env).</div>}
+        {!authed ? (
+          <Panel title="Researcher sign in">
+            <form className="space-y-2 max-w-sm" onSubmit={doLogin}>
+              <Input value={loginUser} onChange={(e) => setLoginUser(e.target.value)}
+                name="username" autoComplete="username" placeholder="Username" aria-label="Username" />
+              <Input value={loginPass} onChange={(e) => setLoginPass(e.target.value)}
+                type="password" name="password" autoComplete="current-password"
+                placeholder="Password" aria-label="Password" />
+              <Button type="submit" disabled={!loginUser.trim() || !loginPass}>Sign in</Button>
+              {loginErr && <div role="alert" className="text-xs text-rose-400">{loginErr}</div>}
+            </form>
+            <button className="mt-3 text-xs text-slate-500 underline" onClick={() => setShowToken((v) => !v)}>
+              {showToken ? "hide" : "use an admin token instead"}
+            </button>
+            {showToken && (
+              <div className="mt-2 max-w-sm">
+                <Input value={token} onChange={(e) => setToken(e.target.value)}
+                  name="admin-token" aria-label="Admin token"
+                  placeholder="admin token from the server terminal…" />
+                {feed.denied && <div className="text-xs text-rose-400 mt-1">Token not accepted. Copy it again from the server terminal.</div>}
+              </div>
+            )}
+          </Panel>
+        ) : (
+          <div className="rounded-xl border border-line bg-panel px-4 py-3 flex flex-col lg:flex-row lg:items-center gap-3">
+            <div className="flex-1 min-w-0 flex items-center gap-2 text-sm">
+              <span className="text-slate-300">Signed in{identity?.username ? ` as ${identity.username}` : " (admin token)"}</span>
+              {identity?.role && <Badge color={isAdmin ? "green" : "slate"}>{identity.role}</Badge>}
+              {identity && <button className="text-xs text-slate-400 underline" onClick={doLogout}>sign out</button>}
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className={`text-xs ${feed.conn === "open" ? "text-emerald-400" : "text-slate-500"}`}>{feed.conn === "open" ? "● live" : "○ connecting…"}</span>
+              <Button onClick={newForParticipant} disabled={!authed}>+ New session</Button>
+              <ReportButtons token={token} sessionId={null} label="Study report" />
+            </div>
           </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className={`text-xs ${feed.conn === "open" ? "text-emerald-400" : "text-slate-500"}`}>{feed.conn === "open" ? "● live" : token ? "○ connecting…" : ""}</span>
-            <Button onClick={newForParticipant} disabled={!authed}>+ New session</Button>
-            {authed && <ReportButtons token={token} sessionId={null} label="Study report" />}
-          </div>
-        </div>
+        )}
 
         {authed && (
           <Tabs tabs={[
@@ -283,7 +330,8 @@ export function Researcher() {
               key: "settings", label: "Routing & experiments",
               content: (
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-                  <Settings token={token} onChange={refreshNodes} />
+                  {isAdmin ? <Settings token={token} onChange={refreshNodes} />
+                    : <Panel title="Routing & BYOK"><div className="text-xs text-slate-500">Routing and BYOK are available to admin accounts.</div></Panel>}
                   <Experiments token={token} experiments={experiments} onChange={refreshExp} />
                 </div>
               ),

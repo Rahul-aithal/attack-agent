@@ -129,6 +129,13 @@ class Settings(BaseSettings):
     api_host: str = "0.0.0.0"
     api_port: int = 8000
     admin_token: str = ""  # empty => random token generated and printed at startup
+    # Researcher login (Phase 6). The first admin account is seeded from these when the account
+    # table is empty; set admin_password in .env for a stable login. Cookie sessions last
+    # auth_ttl_hours. auth_cookie_secure must be True behind HTTPS.
+    admin_username: str = "admin"
+    admin_password: str = Field(default="", repr=False)
+    auth_ttl_hours: float = 12.0
+    auth_cookie_secure: bool = False
     # A participant whose connection drops (hotspot blip, sleep, refresh) can rejoin within this
     # many seconds before the session is aborted.
     participant_grace_seconds: float = 120.0

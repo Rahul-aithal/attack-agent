@@ -15,7 +15,6 @@ from pathlib import Path
 from fastapi import (
     Depends,
     FastAPI,
-    Header,
     HTTPException,
     Query,
     Request,
@@ -36,6 +35,16 @@ from attack_agent.storage import (
     delete_session,
     export_session,
     export_sessions_csv,
+)
+from attack_agent.storage.auth import (
+    authenticate,
+    create_auth_session,
+    create_researcher,
+    delete_auth_session,
+    delete_researcher,
+    ensure_seed_admin,
+    list_researchers,
+    resolve_auth_session,
 )
 
 
@@ -67,7 +76,19 @@ class ExperimentRequest(BaseModel):
     config: dict | None = None
 
 
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+
+class NewUserRequest(BaseModel):
+    username: str
+    password: str
+    role: str = "researcher"
+
+
 NODE_POLL_SECONDS = 5.0  # how often the dashboard feed re-checks node health
+COOKIE_NAME = "aa_session"  # researcher login cookie (httpOnly)
 
 
 @asynccontextmanager
@@ -75,6 +96,10 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     app.state.manager = SessionManager(settings)
     logger.info("admin token: {}", app.state.manager.admin_token)
+    try:
+        ensure_seed_admin(settings)
+    except Exception as exc:  # a login-table hiccup must not stop the server starting
+        logger.warning("could not seed the admin account: {}", exc)
     try:
         yield
     finally:
@@ -109,17 +134,89 @@ def create_app() -> FastAPI:
     def manager(ws_or_req=None) -> SessionManager:
         return app.state.manager
 
-    def require_admin(
-        x_admin_token: str | None = Header(default=None),
-        admin_token: str | None = Query(default=None),
-    ) -> bool:
-        token = x_admin_token or admin_token
-        if token != app.state.manager.admin_token:
-            raise HTTPException(status_code=401, detail="admin token required")
-        return True
+    def _identity(request: Request) -> dict | None:
+        """Who is calling: a cookie login session, or the legacy admin token in the
+        ``X-Admin-Token`` header (treated as an admin, for scripts). None if neither."""
+        cookie = request.cookies.get(COOKIE_NAME)
+        if cookie:
+            sess = resolve_auth_session(cookie, settings)
+            if sess is not None:
+                return sess
+        header = request.headers.get("x-admin-token")
+        if header and header == app.state.manager.admin_token:
+            return {"username": "admin-token", "role": "admin"}
+        return None
 
-    def is_admin_token(token: str | None) -> bool:
-        return bool(token) and token == app.state.manager.admin_token
+    def require_researcher(request: Request) -> dict:
+        ident = _identity(request)
+        if ident is None:
+            raise HTTPException(status_code=401, detail="authentication required")
+        return ident
+
+    def require_admin_role(request: Request) -> dict:
+        ident = require_researcher(request)
+        if ident["role"] != "admin":
+            raise HTTPException(status_code=403, detail="admin role required")
+        return ident
+
+    def _ws_identity(websocket: WebSocket) -> dict | None:
+        cookie = websocket.cookies.get(COOKIE_NAME)
+        if cookie:
+            sess = resolve_auth_session(cookie, settings)
+            if sess is not None:
+                return sess
+        qt = websocket.query_params.get("admin_token")  # legacy; browsers use the cookie
+        if qt and qt == app.state.manager.admin_token:
+            return {"username": "admin-token", "role": "admin"}
+        return None
+
+    def _set_cookie(response: Response, token: str) -> None:
+        response.set_cookie(
+            COOKIE_NAME, token, httponly=True, samesite="lax",
+            secure=settings.auth_cookie_secure, max_age=int(settings.auth_ttl_hours * 3600),
+            path="/",
+        )
+
+    # -------------------------------------------------------------- auth
+    @app.post("/auth/login")
+    async def login(req: LoginRequest, response: Response):
+        ident = authenticate(req.username, req.password, settings)
+        if ident is None:
+            raise HTTPException(status_code=401, detail="invalid username or password")
+        token = create_auth_session(ident["username"], ident["role"], settings.auth_ttl_hours,
+                                    settings)
+        _set_cookie(response, token)
+        return ident
+
+    @app.post("/auth/logout")
+    async def logout(request: Request, response: Response):
+        delete_auth_session(request.cookies.get(COOKIE_NAME) or "", settings)
+        response.delete_cookie(COOKIE_NAME, path="/")
+        return {"ok": True}
+
+    @app.get("/auth/me")
+    async def whoami(request: Request):
+        ident = _identity(request)
+        return {"authenticated": ident is not None, **(ident or {})}
+
+    @app.get("/auth/users")
+    async def list_users(_: dict = Depends(require_admin_role)):
+        return {"users": list_researchers(settings)}
+
+    @app.post("/auth/users")
+    async def add_user(req: NewUserRequest, _: dict = Depends(require_admin_role)):
+        try:
+            return create_researcher(req.username, req.password, req.role, settings)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.delete("/auth/users/{username}")
+    async def remove_user(username: str, ident: dict = Depends(require_admin_role)):
+        if username.strip().lower() == ident["username"]:
+            raise HTTPException(status_code=400, detail="you cannot delete your own account")
+        if not delete_researcher(username, settings):
+            raise HTTPException(status_code=404, detail="no such user")
+        return {"ok": True}
 
     # -------------------------------------------------------------- meta
     @app.get("/health")
@@ -180,12 +277,12 @@ def create_app() -> FastAPI:
         return {"session_id": sid, "join_code": s.join_code, "finished": done,
                 "reason": "complete" if done else None, "resumed": bool(s.conversation_history)}
 
-    @app.get("/sessions/history", dependencies=[Depends(require_admin)])
+    @app.get("/sessions/history", dependencies=[Depends(require_researcher)])
     async def session_history():
         """Every session: live, checkpointed (survives restarts) and saved to the database."""
         return {"sessions": await asyncio.to_thread(app.state.manager.history)}
 
-    @app.post("/sessions/{session_id}/reopen", dependencies=[Depends(require_admin)])
+    @app.post("/sessions/{session_id}/reopen", dependencies=[Depends(require_researcher)])
     async def reopen_session(session_id: str):
         """Researcher: make a previous (aborted or interrupted) session live again so the
         participant can rejoin with the same code."""
@@ -196,18 +293,13 @@ def create_app() -> FastAPI:
         return {"session_id": session_id, "join_code": engine.state.join_code,
                 "phase": engine.state.phase.value}
 
-    @app.get("/sessions", dependencies=[Depends(require_admin)])
+    @app.get("/sessions", dependencies=[Depends(require_researcher)])
     async def list_sessions():
         return {"sessions": app.state.manager.list_sessions()}
 
-    @app.get("/sessions/{session_id}")
-    async def get_session(
-        session_id: str,
-        x_admin_token: str | None = Header(default=None),
-        admin_token: str | None = Query(default=None),
-    ):
-        include = is_admin_token(x_admin_token or admin_token)
-        summary = app.state.manager.session_summary(session_id, include_profile=include)
+    @app.get("/sessions/{session_id}", dependencies=[Depends(require_researcher)])
+    async def get_session(session_id: str):
+        summary = app.state.manager.session_summary(session_id, include_profile=True)
         if summary is None:
             raise HTTPException(status_code=404, detail="session not found")
         return summary
@@ -228,7 +320,7 @@ def create_app() -> FastAPI:
         engine.abort()
         return {"status": "aborting"}
 
-    @app.get("/sessions/{session_id}/export", dependencies=[Depends(require_admin)])
+    @app.get("/sessions/{session_id}/export", dependencies=[Depends(require_researcher)])
     async def export(session_id: str):
         await app.state.manager.wait_saved_if_finished(session_id)
         data = await asyncio.to_thread(export_session, session_id)
@@ -258,7 +350,7 @@ def create_app() -> FastAPI:
             headers={"Content-Disposition": f'inline; filename="{name}.md"'},
         )
 
-    @app.get("/sessions/{session_id}/report", dependencies=[Depends(require_admin)])
+    @app.get("/sessions/{session_id}/report", dependencies=[Depends(require_researcher)])
     async def session_report(session_id: str, format: str = Query(default="md")):
         from attack_agent.reports import session_report_md
 
@@ -268,14 +360,14 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=404, detail="session not saved yet (still running?)")
         return await _report_response(md, f"report_{session_id}", format)
 
-    @app.get("/report", dependencies=[Depends(require_admin)])
+    @app.get("/report", dependencies=[Depends(require_researcher)])
     async def study_report(format: str = Query(default="md"), synthetic: bool = False):
         from attack_agent.reports import study_report_md
 
         md = await asyncio.to_thread(study_report_md, None, synthetic)
         return await _report_response(md, "study_report", format)
 
-    @app.delete("/sessions/{session_id}", dependencies=[Depends(require_admin)])
+    @app.delete("/sessions/{session_id}", dependencies=[Depends(require_admin_role)])
     async def delete(session_id: str):
         from attack_agent.storage.checkpoints import delete_checkpoint
 
@@ -286,45 +378,45 @@ def create_app() -> FastAPI:
         removed_ckpt = delete_checkpoint(session_id, mgr.settings.output_dir)
         return {"deleted": removed or removed_ckpt}
 
-    @app.delete("/participants/{participant_id}", dependencies=[Depends(require_admin)])
+    @app.delete("/participants/{participant_id}", dependencies=[Depends(require_admin_role)])
     async def delete_participant(participant_id: str):
         n = delete_participant_data(participant_id)
         return {"deleted_sessions": n}
 
     # -------------------------------------------------------------- researcher data
-    @app.get("/export.csv", dependencies=[Depends(require_admin)])
+    @app.get("/export.csv", dependencies=[Depends(require_researcher)])
     async def export_csv():
         return PlainTextResponse(export_sessions_csv(), media_type="text/csv")
 
-    @app.get("/nodes", dependencies=[Depends(require_admin)])
+    @app.get("/nodes", dependencies=[Depends(require_researcher)])
     async def nodes():
         return {"nodes": await app.state.manager.nodes_status()}
 
-    @app.post("/telemetry", dependencies=[Depends(require_admin)])
+    @app.post("/telemetry", dependencies=[Depends(require_admin_role)])
     async def telemetry(report: dict):
         """Machine stats pushed by scripts/node_monitor.py running on each laptop."""
         name = str(report.get("name") or report.get("hostname") or "unknown")[:40]
         app.state.manager.update_machine(name, report)
         return {"ok": True}
 
-    @app.get("/telemetry", dependencies=[Depends(require_admin)])
+    @app.get("/telemetry", dependencies=[Depends(require_researcher)])
     async def telemetry_snapshot():
         mgr: SessionManager = app.state.manager
         return {"machines": list(mgr.machines.values()), "llm": mgr.llm_snapshot()}
 
-    @app.put("/routing", dependencies=[Depends(require_admin)])
+    @app.put("/routing", dependencies=[Depends(require_admin_role)])
     async def routing(req: RoutingRequest):
         if req.role not in ROLES:
             raise HTTPException(status_code=400, detail=f"unknown role; choose from {list(ROLES)}")
         app.state.manager.set_routing(req.role, req.routes)
         return {"status": "updated", "role": req.role}
 
-    @app.post("/byok", dependencies=[Depends(require_admin)])
+    @app.post("/byok", dependencies=[Depends(require_admin_role)])
     async def byok(req: BYOKRequest):
         app.state.manager.add_byok(req.name, req.kind, req.url, req.api_key)
         return {"status": "added", "node": req.name}
 
-    @app.get("/experiments", dependencies=[Depends(require_admin)])
+    @app.get("/experiments", dependencies=[Depends(require_researcher)])
     async def list_experiments():
         return {
             "experiments": [
@@ -333,7 +425,7 @@ def create_app() -> FastAPI:
             ]
         }
 
-    @app.post("/experiments", dependencies=[Depends(require_admin)])
+    @app.post("/experiments", dependencies=[Depends(require_researcher)])
     async def create_experiment(req: ExperimentRequest):
         exp = app.state.manager.create_experiment(req.name, req.config)
         return {"id": exp.id, "name": exp.name}
@@ -348,8 +440,7 @@ def create_app() -> FastAPI:
             await websocket.send_json({"type": "error", "message": "session not found"})
             await websocket.close()
             return
-        token = websocket.query_params.get("admin_token")
-        include_profile = is_admin_token(token)
+        include_profile = _ws_identity(websocket) is not None
         is_participant = not include_profile
 
         async def pump_input():
@@ -424,8 +515,8 @@ def create_app() -> FastAPI:
         """Researcher dashboard feed: pushes the live session list whenever a session is created
         or changes phase/turn, and node health whenever it changes (checked every few seconds)."""
         await websocket.accept()
-        if not is_admin_token(websocket.query_params.get("admin_token")):
-            await websocket.send_json({"type": "error", "message": "admin token required"})
+        if _ws_identity(websocket) is None:
+            await websocket.send_json({"type": "error", "message": "authentication required"})
             await websocket.close()
             return
         mgr: SessionManager = app.state.manager

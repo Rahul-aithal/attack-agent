@@ -1,7 +1,7 @@
 ---
 title: Common changes
 description: Recipes for settings, endpoints, personas and prompts
-order: 8
+order: 13
 ---
 
 # Common changes

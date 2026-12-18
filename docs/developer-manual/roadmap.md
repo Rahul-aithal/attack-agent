@@ -1,7 +1,7 @@
 ---
 title: Roadmap and checklist
 description: Improvement phases, what is done, and what is left, with acceptance checks
-order: 11
+order: 12
 ---
 
 # Roadmap and checklist
@@ -165,11 +165,23 @@ Left:
 
 ## Phase 6: researcher login
 
-- [ ] Researcher accounts with hashed passwords (argon2), session cookies, and admin and
-  researcher roles. New tables only, no new columns.
-- [ ] Replace the admin token in query parameters, and close the token-free endpoints listed in
-  [Known issues](known-issues.md#security-and-privacy).
-- [ ] Login page; the dashboard requires a session.
+Done (see [Researcher login](auth.md)):
+
+- [x] Researcher accounts with hashed passwords (`scrypt`, stdlib, swappable for argon2 later) in
+  new `researchers` / `auth_sessions` tables — no new columns. Admin and researcher roles.
+- [x] Login page (username/password), httpOnly cookie sessions, sign out; the dashboard and every
+  researcher endpoint require it. The feeds authenticate from the cookie.
+- [x] Admin token no longer accepted as a URL query parameter (header only, for scripts); the
+  `GET /sessions/{id}` disclosure is closed. Role-gated routing, BYOK, deletes and account admin.
+
+Left:
+
+- [ ] **Participant** per-session secret so `/sessions/{id}/stream`, `/abort` and `/questionnaire`
+  are not open to anyone with the session ID (the remaining token-free endpoints).
+- [ ] Rate-limit login and join codes; a password-reset / account-management screen in the UI.
+- [ ] A researcher signed in on the same browser as a participant view carries the cookie into the
+  participant stream (sees profile events); separate browsers avoid it, but worth hardening.
+- [ ] Swap `scrypt` for `argon2-cffi` once the dependency can be added.
 
 ## Live test
 

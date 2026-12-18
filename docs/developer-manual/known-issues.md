@@ -1,7 +1,7 @@
 ---
 title: Known issues
 description: Bugs and limitations affecting results, privacy and usability
-order: 10
+order: 11
 ---
 
 # Known issues
@@ -22,16 +22,16 @@ State of the code on 30 November 2026. Remove a row when you fix it.
 
 ## Security and privacy
 
-The server is designed for a trusted study network.
+The server is designed for a trusted study network. Researcher endpoints now require a login
+(`/auth/login`, cookie session, admin/researcher roles); the legacy `X-Admin-Token` header still
+works for scripts, and the admin token is no longer accepted as a URL query parameter.
 
 | Issue | Effect |
 |---|---|
-| Session stream, `/abort` and `/questionnaire` need no token | anyone with a session ID can act as the participant |
+| `/sessions/{id}/stream`, `/abort` and `/questionnaire` take no participant token | anyone with the session ID can act as the participant; researcher login (`/auth/login`) now guards the researcher side, but participants still have no per-session secret |
 | Participant streams hide live trait events but still carry `scenario_message` (principle and reason), `outcome` (twin prediction) and `questionnaire_result` (inferred scores) | visible in browser developer tools |
-| `GET /sessions/{id}` returns outcome and match without a token | minor disclosure |
 | Join codes are not rate-limited | codes could be guessed on an open network |
 | Plain HTTP; CORS allows `*` | do not expose to the internet |
-| Admin token accepted as a query parameter | it can appear in logs and browser history |
 | Deletion leaves some files and unsaved sessions | see [Deleting data](../user-manual/reports-and-data.md#deleting-data) |
 | Safety filter is pattern-based and covers scenario messages only | see [Safety filter](scenario-and-twin.md#safety-filter) |
 | With the opt-in [real link](scenario-and-twin.md#real-link-opt-in), visits record IP and user-agent (personal data), and `/v/<token>` is unauthenticated and not rate-limited | keep it off unless consent and ethics approval cover it; tokens are long and random |

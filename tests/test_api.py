@@ -9,6 +9,8 @@ from attack_agent.api.manager import SessionManager
 from attack_agent.engine.llm import Route, Router
 from tests.fakes import FakeProvider
 
+H = {"X-Admin-Token": "tok"}  # the legacy admin-token header still authenticates as admin
+
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
@@ -149,7 +151,7 @@ def test_join_code_resolves_and_rejoin_replays_chat(client):
         types = [e["type"] for e in replay]
         assert "participant_message" in types  # own messages come back too
         assert types.count("agent_message") >= 2
-    assert c.get(f"/sessions/{sid}").json()["aborted"] is False
+    assert c.get(f"/sessions/{sid}", headers=H).json()["aborted"] is False
 
 
 def test_participant_who_never_returns_is_aborted(client):
@@ -161,10 +163,10 @@ def test_participant_who_never_returns_is_aborted(client):
     with c.websocket_connect(f"/sessions/{sid}/stream") as ws:
         _until(ws, "await_message")
     for _ in range(50):
-        if c.get(f"/sessions/{sid}").json()["aborted"]:
+        if c.get(f"/sessions/{sid}", headers=H).json()["aborted"]:
             break
         time.sleep(0.1)
-    assert c.get(f"/sessions/{sid}").json()["aborted"] is True
+    assert c.get(f"/sessions/{sid}", headers=H).json()["aborted"] is True
 
 
 def test_telemetry_and_model_activity_reach_the_admin_feed(client):

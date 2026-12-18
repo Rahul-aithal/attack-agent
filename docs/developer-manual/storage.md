@@ -68,6 +68,8 @@ erDiagram
 | `outcomes` | `session_id`, `outcome`, `confidence`, `rationale`, `resistance_signals` |
 | `questionnaires` | `session_id`, `answered`, `complete`, `responses`, `scores_1_5`, `scores_0_1` |
 | `llm_calls` | `session_id`, `role`, `node`, `model`, `kind`, `latency_ms`, `ok`, `parse_ok`, `error`, `created_at` |
+| `researchers` | `username`, `password_hash` (scrypt), `role`, `created_at` |
+| `auth_sessions` | `token`, `username`, `role`, `created_at`, `expires_at` |
 
 > [!NOTE]
 > In `trait_snapshots`, `turn` numbers that trait's score updates (not conversation turns), and

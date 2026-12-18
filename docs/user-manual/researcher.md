@@ -8,9 +8,16 @@ order: 2
 
 ## Sign in
 
-Open `http://<server>:8000/?view=researcher` and paste the **admin token** printed in the server
-terminal. The browser remembers it. Set `ATTACK_AGENT_ADMIN_TOKEN` in `.env` to keep it stable
-across restarts.
+Open `http://<server>:8000/?view=researcher` and **sign in** with your researcher username and
+password. The first admin account comes from `ATTACK_AGENT_ADMIN_USERNAME` /
+`ATTACK_AGENT_ADMIN_PASSWORD` in `.env`; an admin adds more accounts from the API
+(`POST /auth/users`). Your login is a cookie that lasts `ATTACK_AGENT_AUTH_TTL_HOURS`; **sign out**
+clears it. Admin accounts also manage routing and BYOK; researcher accounts do not. Behind HTTPS,
+set `ATTACK_AGENT_AUTH_COOKIE_SECURE=true`.
+
+For scripts, the legacy `ATTACK_AGENT_ADMIN_TOKEN` still works as the `X-Admin-Token` header; the
+dashboard also offers *use an admin token instead* as a fallback. See
+[Researcher login](../developer-manual/auth.md).
 
 ## Pre-session checklist
 

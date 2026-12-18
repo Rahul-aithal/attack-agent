@@ -2,6 +2,35 @@ import type { QItem, SessionEvent } from "./types";
 
 const base = ""; // same origin (served by FastAPI) or proxied in dev
 
+// Researcher auth: a login sets an httpOnly cookie, so requests just need credentials included.
+// A legacy admin token (if the researcher pastes one) is sent as a header instead.
+function authInit(token: string, init: RequestInit = {}): RequestInit {
+  const headers: Record<string, string> = { ...(init.headers as Record<string, string>) };
+  if (token) headers["X-Admin-Token"] = token;
+  return { ...init, credentials: "include", headers };
+}
+
+export interface Identity { authenticated: boolean; username?: string; role?: string }
+
+export async function login(username: string, password: string): Promise<Identity> {
+  const res = await fetch(`${base}/auth/login`, authInit("", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, password }),
+  }));
+  if (!res.ok) throw new Error(res.status === 401 ? "invalid username or password" : `login failed: ${res.status}`);
+  return { authenticated: true, ...(await res.json()) };
+}
+
+export async function logout(): Promise<void> {
+  await fetch(`${base}/auth/logout`, authInit("", { method: "POST" }));
+}
+
+export async function whoami(token = ""): Promise<Identity> {
+  const res = await fetch(`${base}/auth/me`, authInit(token));
+  if (!res.ok) return { authenticated: false };
+  return await res.json();
+}
+
 export interface CreatedSession { session_id: string; join_code: string; }
 
 export async function createSession(participantId?: string, experimentId?: string): Promise<CreatedSession> {
@@ -22,13 +51,13 @@ export interface PastSession {
 }
 
 export async function getHistory(token: string): Promise<PastSession[]> {
-  const res = await fetch(`${base}/sessions/history`, { headers: { "X-Admin-Token": token } });
+  const res = await fetch(`${base}/sessions/history`, authInit(token));
   if (!res.ok) throw new Error("unauthorized");
   return (await res.json()).sessions;
 }
 
 export async function reopenSession(token: string, sessionId: string): Promise<{ join_code: string; phase: string }> {
-  const res = await fetch(`${base}/sessions/${sessionId}/reopen`, { method: "POST", headers: { "X-Admin-Token": token } });
+  const res = await fetch(`${base}/sessions/${sessionId}/reopen`, authInit(token, { method: "POST" }));
   if (!res.ok) throw new Error((await res.json()).detail ?? "reopen failed");
   return await res.json();
 }
@@ -47,7 +76,7 @@ export async function joinByCode(code: string): Promise<{ session_id: string; jo
  */
 export async function fetchReport(token: string, sessionId: string | null, format: "md" | "pdf"): Promise<Blob> {
   const path = sessionId ? `/sessions/${encodeURIComponent(sessionId)}/report` : "/report";
-  const res = await fetch(`${base}${path}?format=${format}`, { headers: { "X-Admin-Token": token } });
+  const res = await fetch(`${base}${path}?format=${format}`, authInit(token));
   if (!res.ok) {
     let detail = `HTTP ${res.status}`;
     try { detail = (await res.json()).detail ?? detail; } catch { /* not JSON */ }
@@ -96,47 +125,44 @@ export interface LiveSession {
 }
 
 export async function listSessions(token: string): Promise<LiveSession[]> {
-  const res = await fetch(`${base}/sessions`, { headers: { "X-Admin-Token": token } });
+  const res = await fetch(`${base}/sessions`, authInit(token));
   if (!res.ok) throw new Error("unauthorized");
   return (await res.json()).sessions;
 }
 
 export async function getNodes(token: string) {
-  const res = await fetch(`${base}/nodes`, { headers: { "X-Admin-Token": token } });
+  const res = await fetch(`${base}/nodes`, authInit(token));
   if (!res.ok) throw new Error("unauthorized");
   return (await res.json()).nodes;
 }
 
 export async function putRouting(token: string, role: string, routes: string[]) {
-  const res = await fetch(`${base}/routing`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json", "X-Admin-Token": token },
+  const res = await fetch(`${base}/routing`, authInit(token, {
+    method: "PUT", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ role, routes }),
-  });
+  }));
   return res.ok;
 }
 
 export async function postByok(token: string, name: string, kind: string, url: string, apiKey: string) {
-  const res = await fetch(`${base}/byok`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "X-Admin-Token": token },
+  const res = await fetch(`${base}/byok`, authInit(token, {
+    method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ name, kind, url: url || null, api_key: apiKey || null }),
-  });
+  }));
   return res.ok;
 }
 
 export async function listExperiments(token: string) {
-  const res = await fetch(`${base}/experiments`, { headers: { "X-Admin-Token": token } });
+  const res = await fetch(`${base}/experiments`, authInit(token));
   if (!res.ok) return [];
   return (await res.json()).experiments;
 }
 
 export async function createExperiment(token: string, name: string) {
-  await fetch(`${base}/experiments`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "X-Admin-Token": token },
+  await fetch(`${base}/experiments`, authInit(token, {
+    method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ name }),
-  });
+  }));
 }
 
 export type ConnState = "connecting" | "open" | "reconnecting" | "closed";
@@ -203,6 +229,6 @@ export class SessionSocket extends ReconnectingSocket {
 /** Researcher feed: live session list + node health, pushed by the server. */
 export class AdminSocket extends ReconnectingSocket {
   constructor(token: string, h: Handlers) {
-    super(`/admin/stream?admin_token=${encodeURIComponent(token)}`, h);
+    super(`/admin/stream${token ? `?admin_token=${encodeURIComponent(token)}` : ""}`, h);
   }
 }

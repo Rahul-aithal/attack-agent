@@ -62,7 +62,7 @@ src/attack_agent/
                        consistency flags, training report
     llm/               providers and router
   schemas/             Pydantic models and enums
-  storage/             SQLModel tables, repository, checkpoints
+  storage/             SQLModel tables, repository, checkpoints, researcher auth
   io/                  twin hand-off file, manual prediction reader, session log builder
   data/ipip50.py       questionnaire items
   config_data/         strategy_map.yaml

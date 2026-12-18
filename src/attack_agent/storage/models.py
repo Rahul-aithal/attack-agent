@@ -128,3 +128,24 @@ class LLMCall(SQLModel, table=True):
     parse_ok: bool | None = None
     error: str | None = None
     created_at: datetime = Field(default_factory=_now)
+
+
+class Researcher(SQLModel, table=True):
+    """A dashboard account. Passwords are stored only as a scrypt hash (see storage/auth.py)."""
+
+    __tablename__ = "researchers"
+    username: str = Field(primary_key=True)
+    password_hash: str
+    role: str = "researcher"  # "admin" (manage routing, deletes, accounts) or "researcher"
+    created_at: datetime = Field(default_factory=_now)
+
+
+class AuthSession(SQLModel, table=True):
+    """A logged-in researcher's cookie session. The random token is the cookie value."""
+
+    __tablename__ = "auth_sessions"
+    token: str = Field(primary_key=True)
+    username: str = Field(index=True)
+    role: str = "researcher"
+    created_at: datetime = Field(default_factory=_now)
+    expires_at: datetime
