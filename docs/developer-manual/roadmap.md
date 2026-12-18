@@ -1,0 +1,127 @@
+---
+title: Roadmap and checklist
+description: Improvement phases, what is done, and what is left, with acceptance checks
+order: 11
+---
+
+# Roadmap and checklist
+
+Working list for the improvement phases started on 18 December 2026. Tick items as they land and
+keep this page in step with the code. Read [Known issues](known-issues.md) and the rules in
+`AGENTS.md` first: every phase keeps the study consented, fictional and harmless, and nothing here
+may weaken consent, the debrief or the scenario safety filter.
+
+Every phase ends the same way:
+
+- [ ] `bash run.sh test`, `bash run.sh lint`, `uv run mypy src` (no new errors; 18 today),
+  `(cd web && bun run build)` and `bash run.sh docs build` pass
+- [ ] docs updated for the behaviour change
+- [ ] twin or prompt changes re-tested live (see [Live test](#live-test))
+- [ ] committed on its own
+
+## Phase 1: digital twin that predicts the measured outcome
+
+Done (commits `771856c`, `55d9e1a`):
+
+- [x] twin replays the request plus follow-ups, up to `scenario_max_exchanges`, and votes on the
+  final verdict; `first_reaction` records the first-reply majority
+- [x] twin and real replies judged by the same `OUTCOME_DEFINITIONS`
+- [x] persona retrieves the most relevant earlier answers and says who is asking
+- [x] copies of the old chat retried once, then dropped; all-copied or all-identical samples give
+  `source: degenerate`, never scored
+- [x] persona as system message, exchange as chat turns; writing style as measurements, not quotes
+- [x] `twin_temperature` 0.45; dashboard and report show every simulated exchange
+
+Left:
+
+- [ ] Route `twin` to a larger model (for example `windows/qwen3:8b`) and re-run the live test.
+  On 18 December `gemma3:4b` still returned earlier answers word for word in some runs (caught
+  and marked `degenerate`). Acceptance: 3 live runs in a row with no `degenerate` prediction.
+- [ ] If copying persists on the larger model, present the relevant earlier answers as short
+  third-person notes instead of verbatim quotes (`relevant_answers` in `engine/twin.py`), and
+  re-test.
+- [ ] Re-test against the regression session `sess_20261126_104454_562179` once its data is
+  available locally (it is not in `outputs/` on this machine).
+- [ ] Track twin accuracy over sessions: match rate by `source` and by `first_reaction` vs final,
+  in the study report (`reports.py`).
+
+## Phase 2: visible planner and meaning-based repeat check
+
+Done (commit `12294ae`):
+
+- [x] `planner` role (`engine/planner.py`) plans each reply: label for the question just answered,
+  known facts, per-trait hypotheses, goal, question idea, reasoning
+- [x] plan in Alex's prompt and in `agent_plan`; "Agent thinking" panel on the dashboard
+- [x] `embed` role and `RepeatChecker`: words first, then embedding cosine
+  (`semantic_repeat_threshold`), with fallback to words
+- [x] install and check scripts handle the embedding model
+
+Left:
+
+- [ ] `ollama pull nomic-embed-text` on the node named in the `embed` route, then
+  `bash run.sh check`.
+- [ ] Route `planner` to a 4B+ model in `deploy.yaml` (`llama3.2:3b` lumped unrelated questions
+  under one topic).
+- [ ] Tune `semantic_repeat_threshold` from the `similarity` in `agent_rewrite` events: collect
+  pairs from a few sessions and pick the value that separates rewordings from new questions.
+- [ ] Look at the "Agent thinking" panel in a browser during a live session (it was only
+  build-checked).
+- [ ] Optional: run the planner concurrently with signal extraction to cut reply latency.
+
+## Phase 3: consistency flags (researcher-only)
+
+Text cannot show whether someone is lying, so these are **flags with evidence for the
+researcher**, never verdicts, and never shown to the participant.
+
+- [ ] Contradictions: the planner returns `consistency_flags` (new answer vs earlier answer, with
+  both quotes). Show them on the dashboard and store them with the session.
+- [ ] Self-report vs behaviour: after the questionnaire, flag traits where the IPIP-50 score and
+  the inferred score differ a lot, and where self-described caution contrasts with the scenario
+  outcome.
+- [ ] Unverified claims in the scenario: a reply that says it is done but gives no sticker number
+  is marked "claimed, not verified".
+- [ ] Any new event that reveals the profile goes in `RESEARCHER_ONLY_EVENTS`
+  (`api/manager.py`), with a test that the participant stream never receives it.
+- [ ] Store new data in existing JSON fields (state, config snapshot): adding a column breaks
+  existing databases.
+
+## Phase 4: Weakness / Training Needs report
+
+From `AGENTS.md`. Not started.
+
+- [ ] After the real outcome, build a report: personality summary, scenario result, twin
+  prediction, `key_weaknesses` (each with `area`, `evidence` quote from the session,
+  `related_traits`, `training_suggestion`), `strengths`, `recommended_training_focus`.
+- [ ] Every weakness quotes real session text; test that no evidence is invented.
+- [ ] Include the twin-vs-real gap, and skip or flag the report when the prediction is
+  `degenerate` or `fallback`.
+- [ ] Add it to the session report (`reports.py`) and the dashboard.
+
+## Phase 5: participant chat that reads naturally
+
+The participant consented to a chat study; the aim is that Alex reads like a person, not an
+interview. Consent and debrief text stay as they are.
+
+- [ ] Alex does not end every message with a question: some replies only react or share
+  (`REPLY_SYSTEM_PROMPT` in `engine/conversation.py`), with a test.
+- [ ] Typing indicator, with a delay based on message length, in `Participant.tsx`.
+- [ ] Long replies shown as 2–3 bubbles.
+- [ ] Visual pass on the participant page (mobile first); check with the
+  `web-design-guidelines` skill.
+
+## Phase 6: researcher login
+
+- [ ] Researcher accounts with hashed passwords (argon2), session cookies, and admin and
+  researcher roles. New tables only, no new columns.
+- [ ] Replace the admin token in query parameters, and close the token-free endpoints listed in
+  [Known issues](known-issues.md#security-and-privacy).
+- [ ] Login page; the dashboard requires a session.
+
+## Live test
+
+The local machine has Ollama with `llama3.2:3b` and `gemma3:4b`. To check twin or prompt changes
+on real models without the multi-laptop setup, build a `Router` with a local Ollama node, give
+`AgentState` a short synthetic conversation and its `memory`, then call
+`ScenarioSimulator.generate_scenario_message` and `DigitalTwin.predict` with a follow-up callback.
+Look for: the request contains the page and the sticker ask and no study words; no `copied`
+samples; different replies across samples; and a verdict that fits the profile.

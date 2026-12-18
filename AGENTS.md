@@ -52,3 +52,4 @@
     [events](docs/api/events.md)
   - [Configuration](docs/reference/configuration.md)
   - [Known issues](docs/developer-manual/known-issues.md): read before changing code
+  - [Roadmap and checklist](docs/developer-manual/roadmap.md): open phases; tick items as they land
