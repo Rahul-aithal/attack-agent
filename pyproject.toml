@@ -41,6 +41,7 @@ dev = [
     "pytest-asyncio>=0.23",
     "ruff>=0.17.4",
     "types-pyyaml>=6.0.12.20261103",
+    "pre-commit>=4.7",
 ]
 
 [tool.pytest.ini_options]

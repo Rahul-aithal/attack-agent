@@ -1,0 +1,18 @@
+# Pre-commit hooks for this repo. Install once with:  uv run pre-commit install
+#
+# Local hooks only (no remote repos to clone), so they work offline and use the project's own
+# pinned ruff via uv. Lint is the gate run on every commit; it mirrors `bash run.sh lint`.
+#
+# Deliberately NOT here: mypy (18 known pre-existing errors; a blocking hook would reject every
+# commit — run `uv run mypy src` by hand and add no new errors) and the test / web / docs builds
+# (too slow for per-commit; run `bash run.sh test`, `(cd web && bun test && bun run build)` and
+# `bash run.sh docs build` before pushing — see docs/developer-manual/manual-testing.md).
+repos:
+  - repo: local
+    hooks:
+      - id: ruff
+        name: ruff (lint)
+        entry: uv run ruff check
+        language: system
+        types: [python]
+        require_serial: true
