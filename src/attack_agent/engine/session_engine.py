@@ -75,6 +75,9 @@ class SessionEngine:
             RoleClient(router, "judge"),
             samples=self.settings.twin_samples,
             temperature=self.settings.twin_temperature,
+            # the twin replays the same exchange the participant gets (request + follow-ups)
+            max_exchanges=self.settings.scenario_max_exchanges,
+            sender=self.settings.scenario_sender,
         )
 
         # Events fan out to every subscriber (participant socket, researcher dashboard, CLI);
@@ -541,6 +544,9 @@ class SessionEngine:
             "twin_prediction",
             predicted_outcome=prediction.predicted_outcome.value,
             confidence=round(prediction.prediction_confidence, 3),
+            first_reaction=(
+                prediction.first_reaction.value if prediction.first_reaction else None
+            ),
             principles=[p.value for p in prediction.principles_used],
             reasoning=prediction.reasoning,
             source=prediction.source,
@@ -675,7 +681,11 @@ class SessionEngine:
                 return manual
             scenario_preview = await self.simulator.generate_scenario_message(self.state, principle)
             self.state.scenario_message = scenario_preview
-            return await self.twin.predict(self.state, scenario_preview, principle)
+
+            async def followup(history: list[dict[str, str]]) -> str:
+                return await self.simulator.generate_followup(self.state, principle, history)
+
+            return await self.twin.predict(self.state, scenario_preview, principle, followup)
         return read_twin_prediction(self.settings.output_dir / "twin_prediction.txt") or _default_prediction(principle)
 
     async def _run_simulation(self, principle, reason, effectiveness) -> None:

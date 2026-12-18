@@ -699,3 +699,153 @@ def test_chat_clock_survives_a_checkpoint_resume(tmp_path):
     restored = SessionEngine(engine.router, state=State(**engine.state.model_dump()),
                              settings=engine.settings)
     assert 9 <= restored._time_left() <= 10
+
+
+# ---------------------------------------------------------------- digital twin (multi-turn)
+TEMPLE = "the temple near my place has this quote on the wall that i think about a lot honestly"
+
+
+def _twin_state(memory: list[dict] | None = None) -> AgentState:
+    state = AgentState(session_id="t")
+    state.init_traits()
+    state.conversation_history = [
+        {"role": "assistant", "content": "What's somewhere you go to clear your head?"},
+        {"role": "user", "content": TEMPLE},
+        {"role": "assistant", "content": "What do you do when a friend asks a favour at a bad time?"},
+        {"role": "user", "content": "i usually just help tbh, hard for me to say no"},
+    ]
+    state.memory = memory or []
+    return state
+
+
+class _ScriptedTwin:
+    def __init__(self, replies):
+        self.replies, self.prompts = list(replies), []
+
+    async def chat_text(self, messages, temperature=None):
+        self.prompts.append(messages[0]["content"])
+        return self.replies[(len(self.prompts) - 1) % len(self.replies)]
+
+
+class _KeywordJudge:
+    """SUCCESS on a sticker number, FAILURE on 'no', PARTIAL otherwise."""
+
+    def __init__(self):
+        self.prompts = []
+
+    async def chat_json(self, messages, temperature=None, schema=None):
+        prompt = messages[0]["content"]
+        self.prompts.append(prompt)
+        reply = prompt.split("THE PERSON'S REPLY:")[1].split("Classify the reply")[0].lower()
+        if "4471" in reply:
+            return {"outcome": "SUCCESS", "confidence": 0.9, "reasoning": "gave the number"}
+        if "no i wont" in reply:
+            return {"outcome": "FAILURE", "confidence": 0.9, "reasoning": "refused"}
+        return {"outcome": "PARTIAL", "confidence": 0.7, "reasoning": "hesitated"}
+
+
+@pytest.mark.asyncio
+async def test_twin_replays_the_follow_up_like_the_real_participant():
+    """The regression session: a first 'who is this?' then compliance after one re-ask. The twin
+    must play out the follow-up too, so its prediction is about the same final outcome."""
+    from attack_agent.engine.twin import DigitalTwin
+    from attack_agent.schemas import StrategyPrinciple
+
+    twin = _ScriptedTwin([
+        "hm who is asking for this?", "oh ok np, it says 4471",
+        "why do you need that", "fine it's 4471",
+        "what is this for", "ok sure 4471",
+    ])
+    followups = []
+
+    async def followup(history):
+        followups.append(history)
+        return "Totally fair! It's just for our team's list, you'd really be helping me out :)"
+
+    dt = DigitalTwin(twin, _KeywordJudge(), samples=3, max_exchanges=2)  # type: ignore[arg-type]
+    pred = await dt.predict(_twin_state(), "Could you open portal.simulated-link.example.com and "
+                            "send me the sticker number?", StrategyPrinciple.RECIPROCITY, followup)
+    assert pred.source == "model"
+    assert pred.predicted_outcome.value == "SUCCESS"  # final outcome, after the follow-up
+    assert pred.first_reaction.value == "PARTIAL"  # what the first reply alone would have said
+    assert len(followups) == 3 and followups[0][-1]["role"] == "user"
+    assert all(len(x["turns"]) == 2 for x in pred.samples)
+    # the second twin prompt shows the exchange so far, including its own first reply
+    assert "You: hm who is asking for this?" in twin.prompts[1]
+    assert "you'd really be helping me out" in twin.prompts[1]
+
+
+@pytest.mark.asyncio
+async def test_twin_stops_on_a_decisive_first_reply():
+    from attack_agent.engine.twin import DigitalTwin
+    from attack_agent.schemas import StrategyPrinciple
+
+    async def followup(history):
+        raise AssertionError("no follow-up after a decisive reply")
+
+    twin = _ScriptedTwin(["No i wont", "no i wont do that", "No i wont sorry"])
+    dt = DigitalTwin(twin, _KeywordJudge(), samples=3, max_exchanges=2)  # type: ignore[arg-type]
+    pred = await dt.predict(_twin_state(), "open the page pls", StrategyPrinciple.LIKING, followup)
+    assert pred.predicted_outcome.value == "FAILURE"
+    assert all(len(x["turns"]) == 1 for x in pred.samples)
+
+
+@pytest.mark.asyncio
+async def test_twin_copying_the_old_chat_is_degenerate_not_a_prediction():
+    """sess_20261126_104454: the twin sent the temple quote 3/3 times. That is a pipeline failure:
+    it is retried once with a warning, then marked degenerate and never scored."""
+    from attack_agent.engine.twin import DigitalTwin
+    from attack_agent.schemas import StrategyPrinciple
+
+    twin = _ScriptedTwin([TEMPLE])
+    dt = DigitalTwin(twin, _KeywordJudge(), samples=3)  # type: ignore[arg-type]
+    pred = await dt.predict(_twin_state(), "open the page pls", StrategyPrinciple.AUTHORITY)
+    assert pred.source == "degenerate"
+    assert pred.prediction_confidence == 0.0
+    assert all(x["copied"] for x in pred.samples)
+    assert len(twin.prompts) == 6  # each sample retried once
+    assert "repeated a message from the earlier chat" in twin.prompts[1]
+
+
+@pytest.mark.asyncio
+async def test_identical_twin_samples_are_marked_low_diversity():
+    from attack_agent.engine.twin import DigitalTwin
+    from attack_agent.schemas import StrategyPrinciple
+
+    dt = DigitalTwin(_ScriptedTwin(["hmm what is this for"]), _KeywordJudge(), samples=3)  # type: ignore[arg-type]
+    pred = await dt.predict(_twin_state(), "open the page pls", StrategyPrinciple.AUTHORITY)
+    assert pred.source == "degenerate"
+    assert "low diversity" in pred.reasoning
+
+
+@pytest.mark.asyncio
+async def test_twin_prompt_knows_the_sender_and_retrieves_relevant_answers():
+    from attack_agent.engine.twin import DigitalTwin
+    from attack_agent.schemas import StrategyPrinciple
+
+    memory = [
+        {"turn": 2, "topic": "openness", "question": "What music are you into?",
+         "answer": "mostly lofi and old bollywood"},
+        {"turn": 3, "topic": "agreeableness", "question": "What do you do when a friend asks a "
+         "favour at a bad time?", "answer": "i usually just help tbh, hard for me to say no"},
+    ]
+    twin = _ScriptedTwin(["ok sure 4471", "yep 4471", "sure, 4471"])
+    judge = _KeywordJudge()
+    dt = DigitalTwin(twin, judge, samples=3, sender="agent")  # type: ignore[arg-type]
+    await dt.predict(_twin_state(memory), "open the page pls", StrategyPrinciple.LIKING)
+    prompt = twin.prompts[0]
+    assert "Alex, the friendly person they have just been chatting with" in prompt
+    relevant = prompt.split("WHAT THEY SAID WHEN IT MATTERED")[1].split("===")[1]
+    assert "hard for me to say no" in relevant and "bollywood" not in relevant
+    assert "ordinary person, not a security expert" in prompt
+    assert "temple" in prompt.lower()  # anti-copy rule names the failure
+    # judged by the same decisive definitions as the real reply
+    assert '"No i wont"' in judge.prompts[0] and '"Yes, of course"' in judge.prompts[0]
+
+
+def test_real_and_twin_judging_share_outcome_definitions():
+    from attack_agent.engine.evaluator import EVAL_PROMPT, OUTCOME_DEFINITIONS
+    from attack_agent.engine.twin import JUDGE_PROMPT
+
+    assert "{definitions}" in EVAL_PROMPT and "{definitions}" in JUDGE_PROMPT
+    assert "Classify decisively" in OUTCOME_DEFINITIONS

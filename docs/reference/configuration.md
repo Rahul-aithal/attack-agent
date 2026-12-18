@@ -93,7 +93,7 @@ ATTACK_AGENT_MAX_TURNS=12 bash run.sh serve    # one-off override
 | `ATTACK_AGENT_QUESTIONNAIRE_ENABLED` | `true` | run the IPIP-50 |
 | `ATTACK_AGENT_TWIN_ENABLED` | `true` | run the digital twin |
 | `ATTACK_AGENT_TWIN_SAMPLES` | `3` | simulations per prediction |
-| `ATTACK_AGENT_TWIN_TEMPERATURE` | `0.8` | twin sampling temperature |
+| `ATTACK_AGENT_TWIN_TEMPERATURE` | `0.45` | twin sampling temperature; higher makes small models drift off-topic |
 
 ## Storage
 

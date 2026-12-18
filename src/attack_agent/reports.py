@@ -160,15 +160,29 @@ def session_report_md(session_id: str, settings: Settings | None = None) -> str 
             f"**Twin predicted:** {pred['predicted_outcome']} "
             f"(agreement {pred['confidence']:.2f}){flag}"
         )
+        first = twin.get("first_reaction")
+        if first and first != pred["predicted_outcome"]:
+            out.append("")
+            out.append(f"First reply predicted {first}; final outcome after the follow-up "
+                       f"{pred['predicted_outcome']}.")
         if pred.get("reasoning"):
             out.append("")
             out.append(_quote(pred["reasoning"]))
         for i, x in enumerate(twin.get("samples") or [], 1):
+            out.append("")
+            if x.get("copied"):
+                out.append(f"Simulation {i}: **copied an earlier chat message** (dropped)")
+                out.append("")
+                out.append(_quote(x.get("reply", "")))
+                continue
             judged = "" if x.get("judged_by") == "model" else " (keyword rules)"
-            out.append("")
             out.append(f"Simulation {i} → **{x.get('outcome')}**{judged}")
-            out.append("")
-            out.append(_quote(x.get("reply", "")))
+            for j, t in enumerate(x.get("turns") or [{"reply": x.get("reply", "")}]):
+                if j:
+                    out.append("")
+                    out.append(f"Follow-up: {t.get('message', '')}")
+                out.append("")
+                out.append(_quote(t.get("reply", "")))
     if outcome:
         out.append("")
         judged = " (judged by keyword rules; judge model unavailable)" if cfg.get(

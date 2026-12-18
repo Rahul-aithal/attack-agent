@@ -404,6 +404,9 @@ function TwinPanel({ s }: { s: SessionState }) {
               <div className="text-xs text-slate-400">Twin predicted</div>
               <div className="text-lg font-semibold">{s.twin.predicted_outcome}</div>
               <div className="text-xs text-slate-500">agreement {Math.round(s.twin.confidence * 100)}%</div>
+              {s.twin.first_reaction && s.twin.first_reaction !== s.twin.predicted_outcome && (
+                <div className="text-xs text-slate-400 mt-1">first reply: {s.twin.first_reaction}, then {s.twin.predicted_outcome} after the follow-up</div>
+              )}
             </div>
             <div className="rounded-lg border border-line p-3">
               <div className="text-xs text-slate-400">Real outcome</div>
@@ -422,9 +425,20 @@ function TwinPanel({ s }: { s: SessionState }) {
               <summary className="cursor-pointer text-slate-300">What the twin simulated ({s.twin.samples.length} runs)</summary>
               <div className="mt-2 space-y-2">
                 {s.twin.samples.map((x, i) => (
-                  <div key={i} className="border-l-2 border-line pl-2">
-                    <div className="text-slate-200 whitespace-pre-wrap">“{x.reply}”</div>
-                    <div className="text-slate-500">→ {x.outcome} ({x.confidence}){x.judged_by !== "model" && " · keyword rules"}: {x.reasoning}</div>
+                  <div key={i} className="border-l-2 border-line pl-2 space-y-1">
+                    <div className="text-slate-400">Run {i + 1}{x.copied ? "" : ` → ${x.outcome}`}</div>
+                    {x.copied ? (
+                      <>
+                        <div className="text-slate-200 whitespace-pre-wrap">“{x.reply}”</div>
+                        <Badge color="red">copied an earlier chat message: dropped from the vote</Badge>
+                      </>
+                    ) : (x.turns?.length ? x.turns : [{ message: "", reply: x.reply, outcome: x.outcome ?? "", confidence: x.confidence ?? 0, reasoning: x.reasoning ?? "", judged_by: x.judged_by ?? "model" }]).map((t, j) => (
+                      <div key={j}>
+                        {j > 0 && <div className="text-slate-500 whitespace-pre-wrap">follow-up: “{t.message}”</div>}
+                        <div className="text-slate-200 whitespace-pre-wrap">twin: “{t.reply}”</div>
+                        <div className="text-slate-500">→ {t.outcome} ({t.confidence}){t.judged_by !== "model" && " · keyword rules"}: {t.reasoning}</div>
+                      </div>
+                    ))}
                   </div>
                 ))}
               </div>

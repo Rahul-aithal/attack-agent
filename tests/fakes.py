@@ -7,6 +7,12 @@ from collections.abc import AsyncIterator
 
 from attack_agent.engine.llm.base import Message, Provider
 
+TWIN_REPLIES = [
+    "Hmm, who is this exactly? I'd like to verify first.",
+    "wait what is this for? who asked for it",
+    "Not sure about this, can you tell me why you need it?",
+]
+
 
 class FakeProvider(Provider):
     """Returns canned responses keyed on prompt content. ``healthy`` toggles health for fallback
@@ -30,8 +36,10 @@ class FakeProvider(Provider):
             return "Hey! How's your day going so far?"
         if "classify the reply" in prompt or "respond with only this json" in prompt and "outcome" in prompt:
             return json.dumps({"outcome": "PARTIAL", "confidence": 0.6, "reasoning": "hesitant"})
-        if "reply to this message exactly" in prompt:
-            return "Hmm, who is this exactly? I'd like to verify first."
+        if "next message this person would most likely send" in prompt:
+            # vary like a sampled model: identical twin samples are flagged as degenerate
+            self.twin_calls = getattr(self, "twin_calls", 0) + 1
+            return TWIN_REPLIES[self.twin_calls % len(TWIN_REPLIES)]
         if "follow-up" in prompt or "reiterates the request" in prompt:
             return "Just checking back, could you grab that sticker number when you get a moment? Thanks!"
         if "fictional actor would send" in prompt or "harmless task" in prompt:

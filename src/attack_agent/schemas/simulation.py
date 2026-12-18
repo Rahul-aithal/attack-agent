@@ -24,10 +24,17 @@ class TwinPrediction(BaseModel):
     prediction_confidence: float = 0.5
     principles_used: list[StrategyPrinciple] = Field(default_factory=list)
     reasoning: str = ""
+    # Majority outcome of the twin's FIRST reply in each simulation (the final outcome can differ
+    # after a follow-up, e.g. "who is this?" then "ok, it's 4471"). None for manual/default.
+    first_reaction: Outcome | None = None
     # How the prediction was made: "model" (twin simulations judged), "fallback" (twin or judge
-    # unavailable, so a default was used), "manual" (twin_prediction.txt), "default".
+    # unavailable, so a default was used), "degenerate" (the twin copied the old chat or every
+    # simulation was identical), "manual" (twin_prediction.txt), "default". Only "model" and
+    # "manual" are scored as MATCH/MISS.
     source: str = "model"
-    # One entry per simulated reply: {"reply", "outcome", "confidence", "reasoning", "judged_by"}
+    # One entry per simulation: {"reply" (first reply), "outcome" (final), "confidence",
+    # "reasoning", "judged_by", "first_outcome", "turns": [{"message", "reply", "outcome", ...}],
+    # "copied"}
     samples: list[dict] = Field(default_factory=list)
 
 

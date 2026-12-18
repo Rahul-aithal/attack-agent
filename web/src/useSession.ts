@@ -16,6 +16,13 @@ export interface Progress {
 
 export interface ChatMsg { who: "agent" | "participant" | "scenario"; text: string; scn?: boolean; }
 
+export interface TwinTurn { message: string; reply: string; outcome: string; confidence: number; reasoning: string; judged_by: string }
+// One twin simulation: `reply` is the first reply, `outcome` the final verdict after any follow-ups.
+export interface TwinSample {
+  reply: string; outcome?: string; confidence?: number; reasoning?: string; judged_by?: string;
+  first_outcome?: string; turns?: TwinTurn[]; copied?: boolean;
+}
+
 export interface SessionState {
   phase: string;
   chat: ChatMsg[];
@@ -29,7 +36,8 @@ export interface SessionState {
   scenario?: { message: string; principle: string; reason: string; fromAgent?: boolean };
   twin?: {
     predicted_outcome: string; confidence: number; reasoning: string; source?: string;
-    samples?: { reply: string; outcome: string; confidence: number; reasoning: string; judged_by: string }[];
+    first_reaction?: string | null;
+    samples?: TwinSample[];
   };
   outcome?: { real_outcome: string; twin_outcome: string; match_flag: boolean | null; judged_by?: string | null; rationale?: string | null };
   questionnaireResult?: { answered: number; mae: number | null };
@@ -126,7 +134,7 @@ export function useSession() {
             : { who: "scenario", text: e.message }];
           break;
         case "twin_prediction":
-          ns.twin = { predicted_outcome: e.predicted_outcome, confidence: e.confidence, reasoning: e.reasoning, source: e.source, samples: e.samples };
+          ns.twin = { predicted_outcome: e.predicted_outcome, confidence: e.confidence, reasoning: e.reasoning, source: e.source, first_reaction: e.first_reaction, samples: e.samples };
           ns.trace = [...s.trace, `twin predicts ${e.predicted_outcome} (${e.confidence})`];
           break;
         case "outcome":

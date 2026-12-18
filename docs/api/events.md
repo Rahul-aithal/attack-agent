@@ -37,7 +37,7 @@ Every engine event has `type` and `session_id`.
 | `agent_plan` | `turn`, `focus`, `auto_focus`, `note`, `steered` | topic of the next reply |
 | `memory` | `turn`, `topic`, `question`, `answer` | answered question |
 | `agent_rewrite` | `turn`, `repeated`, `draft`, `fixed` | repeat guard fired |
-| `twin_prediction` | `predicted_outcome`, `confidence`, `principles`, `reasoning`, `source`, `samples` | prediction |
+| `twin_prediction` | `predicted_outcome`, `confidence`, `first_reaction`, `principles`, `reasoning`, `source`, `samples` | prediction (`source` `degenerate` or `fallback` is not a real prediction) |
 | `intervention` | `turn`, `phase`, `at`, `focus`, `note`; see note | researcher action |
 
 > [!WARNING]

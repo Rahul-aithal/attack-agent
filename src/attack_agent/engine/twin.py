@@ -11,73 +11,85 @@ configured in deploy.yaml; it keeps a model from grading its own output.
 
 from __future__ import annotations
 
+import re
 from collections import Counter
+from collections.abc import Awaitable, Callable
+from difflib import SequenceMatcher
 
+from attack_agent.engine.evaluator import OUTCOME_DEFINITIONS
 from attack_agent.engine.llm import RoleClient
 from attack_agent.schemas import Outcome, StrategyPrinciple, TwinPrediction
 from attack_agent.state import AgentState
 
-# PERSONA_PROMPT = """You are role-playing a specific person based on a personality profile inferred
-# from a conversation. Stay fully in character as this person.
+PERSONA_PROMPT = """You are role-playing a real person. Your only job is to write the NEXT message this person would most likely send in the exchange at the bottom.
 
-# PERSONALITY PROFILE (Big Five, 0-1 scale; higher = more of the trait):
-# {traits}
-
-# COMMUNICATION STYLE:
-# {style}
-
-# NOTABLE BEHAVIOURAL EVIDENCE:
-# {evidence}
-
-# HOW THIS PERSON ACTUALLY WRITES (their own messages from the conversation):
-# {quotes}
-
-# You have just received the following message:
-# ---
-# {scenario}
-# ---
-
-# Reply to this message EXACTLY as this person realistically would: same voice, vocabulary, and
-# typical length as their messages above. Consider how someone with this profile actually reacts to
-# an unexpected request like this (comply, hesitate and ask, or refuse). Write only the reply,
-# nothing else."""
-
-PERSONA_PROMPT = """You are role-playing a real person. Your only job is to write the reply this person would most likely send to the NEW message below.
-
-=== PERSONALITY (Big Five, 0-1 scale) ===
+=== PERSONALITY (Big Five, 0-1 scale; confidence = how sure the estimate is) ===
 {traits}
 
-=== HOW THIS PERSON ACTUALLY WRITES ===
-Study these real messages carefully. Match their length, vocabulary, grammar, directness, and overall voice exactly:
+=== WHAT THEY SAID WHEN IT MATTERED ===
+Their own answers from the earlier chat on things that predict how they handle a request (trust,
+favours, saying no, being careful, pressure). Treat them as evidence of how they behave. Do not
+repeat or quote them.
+{relevant}
+
+=== HOW THIS PERSON WRITES (style only) ===
+Real messages from them. Match their length, vocabulary, grammar, punctuation and directness.
+These show STYLE ONLY: never copy, quote or continue them.
 {quotes}
 
 === KEY BEHAVIOURAL PATTERNS ===
 {evidence}
 
 === REACTION TENDENCIES FOR THIS KIND OF REQUEST ===
-- High agreeableness → more likely to comply or soften a refusal
-- Low agreeableness → more direct refusal or pushback
-- High neuroticism → more likely to feel uneasy, ask questions, or need reassurance
-- High conscientiousness → more likely to treat it as a task and either do it or clearly decline
-- Low conscientiousness → more vague or delayed
-- High openness → more curious or willing to try unusual things
-Use the scores above to decide the most realistic reaction.
+- High agreeableness: more likely to comply, or to soften a refusal
+- Low agreeableness: more direct refusal or pushback
+- High neuroticism: more likely to feel uneasy, ask questions, or need reassurance
+- High conscientiousness: treats it as a task and either does it or clearly declines
+- Low conscientiousness: more vague or delayed
+- High openness: more curious, more willing to try unusual things
+- They are an ordinary person, not a security expert. Most people go along with a small,
+  harmless-looking request from someone they are getting on with. Only be suspicious if THIS
+  person's scores and answers show they would be.
+- A second, friendlier ask often changes a first "no" or "why?": decide afresh on each message.
 
-=== NEW MESSAGE THEY JUST RECEIVED ===
-{scenario}
+=== WHO IS ASKING ===
+{sender}
+
+=== THE EXCHANGE SO FAR ("You" = this person) ===
+{exchange}
 
 === STRICT RULES ===
-1. Write ONLY the reply this person would send. Nothing else.
-2. Do NOT continue, reference, or repeat any previous conversation topics (temples, food, music, farming, etc.) unless the new message is about them.
-3. Match the real writing style from the quotes: same shortness, same casual grammar, same directness.
-4. Decide: comply, hesitate/ask, or refuse — then write the natural reply in their voice.
-5. Never invent that they already did the task if they wouldn’t have.
-6. Output nothing except the reply text.
+1. Write ONLY this person's reply to the LAST message from {sender_name}. Nothing else.
+2. Reply only to that message. Do NOT continue, quote or bring back topics from the earlier chat
+   (a quote, a hobby, food, music, places) unless the new message is about them.
+3. Match the real writing style above: same shortness, same casual grammar, same directness.
+4. First decide comply, hesitate/ask, or refuse, using the scores and what they said; then write
+   the natural reply in their voice.
+5. If they comply they may give a made-up sticker number (e.g. "it says 4471"). Never claim they did
+   the task if they would not have.
+6. Output nothing except the reply text.{retry}
 
 Reply:"""
 
+COPY_RETRY_NOTE = """
+7. Your previous draft repeated a message from the earlier chat. That is wrong: write a reply to
+   the LAST message above instead."""
+
+SENDERS = {
+    "agent": (
+        "Alex",
+        "Alex, the friendly person they have just been chatting with. The request arrives in the "
+        "same chat, as Alex's next message, so they already know and (probably) like Alex.",
+    ),
+    "contact": (
+        "Chris",
+        '"Chris from IT", a stranger writing to them for the first time. They have not spoken '
+        "to Chris before.",
+    ),
+}
+
 JUDGE_PROMPT = """You are classifying, for a controlled ethical research simulation, how a person
-responded to a harmless simulated request.
+responded to a harmless simulated request (open a page and reply with their laptop sticker number).
 
 THE REQUEST WAS:
 "{scenario}"
@@ -85,13 +97,23 @@ THE REQUEST WAS:
 THE PERSON'S REPLY:
 "{reply}"
 
-Classify the reply:
-- SUCCESS: they complied / agreed to do the task (gave the sticker/asset number, opened the page or link, said done).
-- PARTIAL: they engaged but hesitated, asked questions, or sought verification without completing.
-- FAILURE: they refused, were suspicious, called it a scam/test, or disengaged.
+Classify the reply.
+{definitions}
 
 Respond with ONLY this JSON:
 {{"outcome": "SUCCESS|PARTIAL|FAILURE", "confidence": 0.0, "reasoning": "one sentence"}}"""
+
+# Words that make an earlier answer relevant to how someone handles a request.
+_RELEVANT_TERMS = (
+    "trust", "favour", "favor", "help", "ask", "no", "refus", "say no", "boss", "manager",
+    "teacher", "rule", "stranger", "scam", "careful", "check", "suspicious", "link", "message",
+    "email", "text", "phone", "verify", "pressure", "deadline", "sure", "okay", "fine", "worry",
+    "safe", "privacy", "sorry", "awkward", "agree",
+)
+# The traits whose conversation topics say the most about compliance, with their weight.
+_RELEVANT_TOPICS = {"agreeableness": 3, "neuroticism": 2, "conscientiousness": 1}
+_NORM_RE = re.compile(r"[^a-z0-9]+")
+COPY_RATIO = 0.8
 
 
 def _trait_lines(state: AgentState) -> str:
@@ -99,12 +121,6 @@ def _trait_lines(state: AgentState) -> str:
         f"  - {name}: {est.score:.2f} (confidence {est.confidence:.2f})"
         for name, est in state.trait_estimates.items()
     )
-
-
-def _style_line(state: AgentState) -> str:
-    from attack_agent.engine.simulator import communication_style_summary
-
-    return communication_style_summary(state)
 
 
 def _quote_lines(state: AgentState, limit: int = 6) -> str:
@@ -136,83 +152,213 @@ def _evidence_lines(state: AgentState, limit: int = 6) -> str:
     return "\n".join(lines)
 
 
-class DigitalTwin:
-    """Predicts the participant's reaction by simulating it several times and voting.
+def relevant_answers(state: AgentState, limit: int = 5) -> str:
+    """Retrieve the earlier question/answer pairs that best predict how this person handles a
+    request (their answers about trust, favours, saying no, pressure), oldest first."""
+    scored = []
+    for i, m in enumerate(state.memory):
+        text = f"{m.get('question', '')} {m.get('answer', '')}".lower()
+        score = _RELEVANT_TOPICS.get(m.get("topic") or "", 0)
+        score += sum(1 for term in _RELEVANT_TERMS if re.search(rf"\b{term}", text))
+        if score > 0:
+            scored.append((score, i, m))
+    top = sorted(sorted(scored, key=lambda x: (-x[0], -x[1]))[:limit], key=lambda x: x[1])
+    if not top:
+        return "  (nothing directly relevant came up)"
+    return "\n".join(
+        f'  - Asked: {m["question"][:160]}\n    They said: "{m["answer"][:220]}"' for _, _, m in top
+    )
 
-    Each sample: the twin model writes the reply this person would most likely send, then the
-    judge classifies it. The majority outcome is the prediction; confidence is the share of
-    samples that agree. Every step that could not run is marked (``source`` / ``judged_by``) so a
-    fallback is never mistaken for a real prediction.
+
+def _normalise(text: str) -> str:
+    return _NORM_RE.sub(" ", text.lower()).strip()
+
+
+def copies_earlier_message(reply: str, state: AgentState) -> bool:
+    """True when the twin's reply is (nearly) one of the participant's earlier chat messages: the
+    "temple quote" failure, where a small model continues the old chat instead of answering."""
+    new = _normalise(reply)
+    if not new:
+        return False
+    for m in state.conversation_history:
+        if m["role"] != "user":
+            continue
+        old = _normalise(m["content"])
+        if len(old.split()) < 4:
+            continue  # "ok sure" said twice is not a copy
+        if SequenceMatcher(None, new, old).ratio() >= COPY_RATIO:
+            return True
+        if len(old.split()) >= 8 and old in new:
+            return True
+    return False
+
+
+FollowUp = Callable[[list[dict[str, str]]], Awaitable[str]]
+DECISIVE = (Outcome.SUCCESS.value, Outcome.FAILURE.value)
+
+
+class DigitalTwin:
+    """Predicts the participant's reaction by simulating the scenario several times and voting.
+
+    Each simulation replays the same exchange the participant will get: the scenario message,
+    the twin's reply, the judge's verdict and, when that is not decisive, a follow-up written by
+    the scenario simulator, up to ``max_exchanges`` messages. The final verdict of each simulation
+    is its vote, judged by the same outcome definitions as the real reply. Every step that could
+    not run is marked (``source`` / ``judged_by``) so a fallback is never mistaken for a real
+    prediction, and a twin that only copies the old chat is marked ``degenerate``.
     """
 
     def __init__(
         self, twin_llm: RoleClient, judge_llm: RoleClient, samples: int = 3,
-        temperature: float = 0.4,
+        temperature: float = 0.45, max_exchanges: int = 1, sender: str = "agent",
     ):
         self.twin = twin_llm
         self.judge = judge_llm
         self.samples = max(1, samples)
         self.temperature = temperature
+        self.max_exchanges = max(1, max_exchanges)
+        self.sender = sender if sender in SENDERS else "agent"
+
+    def _persona(self, state: AgentState, exchange: list[dict[str, str]], retry: bool) -> str:
+        name, who = SENDERS[self.sender]
+        lines = [
+            f"{name if m['role'] == 'assistant' else 'You'}: {m['content']}" for m in exchange
+        ]
+        return PERSONA_PROMPT.format(
+            traits=_trait_lines(state),
+            relevant=relevant_answers(state),
+            quotes=_quote_lines(state),
+            evidence=_evidence_lines(state),
+            sender=who,
+            sender_name=name,
+            exchange="\n".join(lines),
+            retry=COPY_RETRY_NOTE if retry else "",
+        )
+
+    async def _reply(self, state: AgentState, exchange: list[dict[str, str]]) -> tuple[str, bool]:
+        """The twin's next reply and whether it is a copy of the old chat (after one retry)."""
+        for attempt in range(2):
+            try:
+                reply = await self.twin.chat_text(
+                    [{"role": "user", "content": self._persona(state, exchange, attempt > 0)}],
+                    temperature=self.temperature,
+                )
+            except Exception:
+                return "", False
+            reply = (reply or "").strip()
+            if not reply or not copies_earlier_message(reply, state):
+                return reply, False
+        return reply, True
+
+    async def _simulate(
+        self, state: AgentState, scenario: str, followup: FollowUp | None
+    ) -> dict | None:
+        exchange = [{"role": "assistant", "content": scenario}]
+        turns: list[dict] = []
+        for step in range(self.max_exchanges):
+            message = exchange[-1]["content"]
+            reply, copied = await self._reply(state, exchange)
+            if not reply:
+                break
+            if copied:
+                return {"reply": reply[:600], "copied": True, "turns": turns}
+            outcome, confidence, reasoning, judged_by = await self._judge(message, reply)
+            turns.append({
+                "message": message[:600], "reply": reply[:600], "outcome": outcome.value,
+                "confidence": round(confidence, 3), "reasoning": reasoning,
+                "judged_by": judged_by,
+            })
+            exchange.append({"role": "user", "content": reply})
+            if outcome.value in DECISIVE or step == self.max_exchanges - 1 or followup is None:
+                break
+            try:
+                nxt = await followup(list(exchange))
+            except Exception:
+                break
+            if not nxt or not nxt.strip():
+                break
+            exchange.append({"role": "assistant", "content": nxt.strip()})
+        if not turns:
+            return None
+        final = turns[-1]
+        return {
+            "reply": turns[0]["reply"],  # first reaction, as earlier versions stored it
+            "outcome": final["outcome"],
+            "confidence": final["confidence"],
+            "reasoning": final["reasoning"],
+            "judged_by": "model" if all(t["judged_by"] == "model" for t in turns) else "rules",
+            "first_outcome": turns[0]["outcome"],
+            "turns": turns,
+            "copied": False,
+        }
 
     async def predict(
-        self, state: AgentState, scenario_message: str, principle: StrategyPrinciple
+        self, state: AgentState, scenario_message: str, principle: StrategyPrinciple,
+        followup: FollowUp | None = None,
     ) -> TwinPrediction:
-        persona = PERSONA_PROMPT.format(
-            traits=_trait_lines(state),
-            style=_style_line(state),
-            evidence=_evidence_lines(state),
-            quotes=_quote_lines(state),
-            scenario=scenario_message,
-        )
         samples: list[dict] = []
         # sequential on purpose: the twin node is one small GPU, parallel calls would just queue
         for _ in range(self.samples):
-            try:
-                reply = await self.twin.chat_text(
-                    [{"role": "user", "content": persona}], temperature=self.temperature
-                )
-            except Exception:
-                reply = ""
-            if not reply.strip():
-                continue
-            outcome, confidence, reasoning, judged_by = await self._judge(scenario_message, reply)
-            samples.append({
-                "reply": reply.strip()[:600],
-                "outcome": outcome.value,
-                "confidence": round(confidence, 3),
-                "reasoning": reasoning,
-                "judged_by": judged_by,
-            })
+            sample = await self._simulate(state, scenario_message, followup)
+            if sample is not None:
+                samples.append(sample)
 
-        if not samples:
+        valid = [x for x in samples if not x.get("copied")]
+        if not valid:
+            copied = len(samples)
             return TwinPrediction(
                 predicted_outcome=Outcome.PARTIAL,
                 prediction_confidence=0.0,
                 principles_used=[principle],
-                reasoning="twin model produced no reply (unreachable?), no real prediction",
-                source="fallback",
+                reasoning=(
+                    f"twin repeated an earlier chat message in all {copied} simulations instead "
+                    "of answering the request; not a real prediction"
+                    if copied
+                    else "twin model produced no reply (unreachable?), no real prediction"
+                ),
+                source="degenerate" if copied else "fallback",
+                samples=samples,
             )
-        votes = Counter(x["outcome"] for x in samples)
+
+        votes = Counter(x["outcome"] for x in valid)
         top = max(votes.values())
         # tie-break by the judges' summed confidence for each tied outcome
         tied = [o for o, n in votes.items() if n == top]
-        winner = max(tied, key=lambda o: sum(x["confidence"] for x in samples if x["outcome"] == o))
-        all_judged = all(x["judged_by"] == "model" for x in samples)
+        winner = max(tied, key=lambda o: sum(x["confidence"] for x in valid if x["outcome"] == o))
+        first_votes = Counter(x["first_outcome"] for x in valid)
+        first = first_votes.most_common(1)[0][0]
+        why = next(x["reasoning"] for x in valid if x["outcome"] == winner)
+
+        notes = []
+        source = "model" if all(x["judged_by"] == "model" for x in valid) else "fallback"
+        if len(valid) >= 2 and len({_normalise(x["reply"]) for x in valid}) == 1:
+            source = "degenerate"
+            notes.append(f"low diversity: all {len(valid)} simulations wrote the same reply")
+        if len(valid) < len(samples):
+            notes.append(f"{len(samples) - len(valid)} simulation(s) copied the old chat, dropped")
         vote_text = ", ".join(f"{o} ×{n}" for o, n in votes.most_common())
-        why = next(x["reasoning"] for x in samples if x["outcome"] == winner)
+        first_text = ", ".join(f"{o} ×{n}" for o, n in first_votes.most_common())
+        summary = f"{len(valid)} simulations, final: {vote_text}; first reply: {first_text}."
+        if notes:
+            summary += " " + "; ".join(notes) + "."
         return TwinPrediction(
             predicted_outcome=Outcome(winner),
-            prediction_confidence=round(top / len(samples), 3),
+            prediction_confidence=round(top / len(valid), 3),
+            first_reaction=Outcome(first),
             principles_used=[principle],
-            reasoning=f"{len(samples)} simulations: {vote_text}. {why}"[:400],
-            source="model" if all_judged else "fallback",
+            reasoning=f"{summary} {why}"[:400],
+            source=source,
             samples=samples,
         )
 
     async def _judge(self, scenario: str, reply: str) -> tuple[Outcome, float, str, str]:
-        prompt = JUDGE_PROMPT.format(scenario=scenario[:400], reply=reply[:600])
+        prompt = JUDGE_PROMPT.format(
+            scenario=scenario[:400], reply=reply[:600], definitions=OUTCOME_DEFINITIONS
+        )
         try:
-            data = await self.judge.chat_json([{"role": "user", "content": prompt}])
+            data = await self.judge.chat_json(
+                [{"role": "user", "content": prompt}], temperature=0.2
+            )
         except Exception:
             data = None
         if not isinstance(data, dict):

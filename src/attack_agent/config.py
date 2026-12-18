@@ -78,7 +78,7 @@ class Settings(BaseSettings):
     twin_enabled: bool = True
     # independent twin simulations per prediction (majority vote; confidence = agreement)
     twin_samples: int = 3
-    twin_temperature: float = 0.8
+    twin_temperature: float = 0.45  # higher makes small models drift off-topic
 
     # ---- storage / outputs ----
     output_dir: Path = Path("outputs")

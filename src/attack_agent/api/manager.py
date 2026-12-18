@@ -413,6 +413,11 @@ class SessionManager:
                         "twin": (
                             {
                                 "source": engine.state.twin_prediction.source,
+                                "first_reaction": (
+                                    engine.state.twin_prediction.first_reaction.value
+                                    if engine.state.twin_prediction.first_reaction
+                                    else None
+                                ),
                                 "samples": engine.state.twin_prediction.samples,
                             }
                             if engine.state.twin_prediction

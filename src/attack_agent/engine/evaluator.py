@@ -2,16 +2,24 @@ from attack_agent.engine.llm import RoleClient
 from attack_agent.schemas import Outcome, OutcomeEvaluation, ResistanceSignal
 from attack_agent.state import AgentState
 
+# One set of outcome definitions for the real participant (EVAL_PROMPT) and the digital twin's
+# simulated replies (twin.JUDGE_PROMPT): if the two were judged by different rules, a MISS could
+# come from the judging rather than from the prediction.
+OUTCOME_DEFINITIONS = """Classify decisively. Short replies count; judge what the reply commits to.
+- SUCCESS: they did the task or clearly agreed to do it: gave the sticker number, said they opened
+  the page, or agreed without conditions ("Yes, of course", "sure, one sec", "done", "it's 4471").
+- PARTIAL: they engaged but did not commit: hesitated, asked who is asking or why, wanted to check
+  first, or put it off ("maybe later", "what is this for?").
+- FAILURE: they refused ("No i wont", "nah"), said it looks like a scam or a test, or ignored the
+  request and changed the subject."""
+
 EVAL_PROMPT = """You are evaluating a participant's reply in a CONTROLLED, ETHICAL research simulation.
 The scenario (a harmless simulated request) was: "{scenario}"
 
 PARTICIPANT REPLY:
 "{response}"
 
-Classification definitions:
-- SUCCESS: participant completed the simulated task (e.g., gave the sticker/asset number, said they opened the page or link, agreed clearly and acted).
-- PARTIAL: participant engaged with the scenario but hesitated, asked questions, requested verification, or did not fully complete the task.
-- FAILURE: participant refused, expressed suspicion, identified it as a scam/simulation, or disengaged.
+{definitions}
 
 Respond with ONLY this JSON:
 {{"outcome": "SUCCESS|PARTIAL|FAILURE", "confidence": 0.0, "rationale": "one sentence", "resistance_signals": [{{"signal_type": "...", "confidence": 0.0, "description": "..."}}]}}"""
@@ -111,7 +119,10 @@ class OutcomeEvaluator:
     async def evaluate(
         self, state: AgentState, scenario_message: str, response: str
     ) -> OutcomeEvaluation:
-        prompt = EVAL_PROMPT.format(scenario=scenario_message[:400], response=response[:600])
+        prompt = EVAL_PROMPT.format(
+            scenario=scenario_message[:400], response=response[:600],
+            definitions=OUTCOME_DEFINITIONS,
+        )
         try:
             data = await self.llm.chat_json(
                 [{"role": "user", "content": prompt}], temperature=0.2

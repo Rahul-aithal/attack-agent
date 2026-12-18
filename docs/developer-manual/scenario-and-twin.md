@@ -19,8 +19,11 @@ sequenceDiagram
   E->>S: choose principle
   E->>A: write scenario message
   loop twin_samples
-    E->>T: reply as this person
-    E->>J: classify
+    loop up to scenario_max_exchanges
+      E->>T: reply as this person
+      E->>J: classify
+      E->>A: follow-up (if not decisive)
+    end
   end
   E->>P: scenario message
   P->>E: reply
@@ -28,7 +31,8 @@ sequenceDiagram
   E->>E: match = (real == predicted)
 ```
 
-The twin sees the same message the participant will receive.
+The twin sees the same message the participant will receive, and plays out the same follow-ups:
+the real outcome is the verdict on the participant's *final* reply, so the prediction must be too.
 
 ## Strategy selection (`engine/strategy_selector.py`)
 
@@ -63,16 +67,46 @@ safe message is sent.
 
 ## Digital twin (`engine/twin.py`)
 
-The persona prompt holds trait scores, communication style, strongest evidence and the
-participant's own messages. Each of `twin_samples` runs produces a reply that the judge classifies.
-The majority wins (ties go to higher summed judge confidence); confidence is the share agreeing.
+The persona prompt holds:
+
+- trait scores with their confidence;
+- **what they said when it mattered**: up to five earlier question/answer pairs retrieved from
+  `state.memory` because they predict how the person handles a request (agreeableness,
+  neuroticism and conscientiousness topics, and words such as trust, favour, say no, check);
+- a few of the participant's own messages, for writing style only;
+- the strongest behavioural evidence and the reaction tendencies;
+- **who is asking**: Alex, whom they have just been chatting with (`scenario_sender=agent`), or
+  a stranger, "Chris from IT" (`contact`);
+- the exchange so far, with the anti-copy rules.
+
+It also tells the twin that the person is an ordinary person, not a security expert, because
+safety-tuned models otherwise "spot the phishing test" and refuse more than people do.
+
+Each of `twin_samples` simulations replays the scenario: twin reply, judge, and, unless the verdict
+is `SUCCESS` or `FAILURE`, a follow-up from `ScenarioSimulator.generate_followup`, up to
+`scenario_max_exchanges` messages. The final verdict is the vote. The majority wins (ties go to
+higher summed judge confidence); confidence is the share agreeing. `first_reaction` is the majority
+verdict on the first reply alone, so "who is this?" followed by compliance shows up as
+`first_reaction: PARTIAL`, `predicted_outcome: SUCCESS`.
+
+The twin judge and the real-reply judge use the same `OUTCOME_DEFINITIONS`
+(`engine/evaluator.py`), so a MISS is never caused by two sets of rules.
+
+A reply that is (nearly) one of the participant's earlier messages is retried once with a
+warning, then marked `copied` and dropped from the vote. This is the "temple quote" failure of
+`sess_20261126_104454_562179`.
 
 | `source` | Meaning | Scored? |
 |---|---|---|
 | `model` | every sample judged by a model | yes |
 | `manual` | read from `outputs/twin_prediction.txt` | yes |
 | `fallback` | no twin reply, or any sample judged by rules | no |
+| `degenerate` | every sample copied the old chat, or all samples wrote the same reply | no |
 | `default` | twin disabled | no |
+
+Each sample stores `reply` (first reply), `outcome` (final verdict), `first_outcome`, `turns`
+(message, reply and verdict per step) and `copied`. A prediction costs up to
+`twin_samples × scenario_max_exchanges` twin and judge calls, plus the follow-ups.
 
 ### Manual prediction file
 
